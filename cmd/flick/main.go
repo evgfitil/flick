@@ -83,10 +83,10 @@ func run(args []string, d deps) int {
 		runClear(d)
 		return 0
 	case "version":
-		fmt.Fprintln(d.stdout, version)
+		_, _ = fmt.Fprintln(d.stdout, version)
 		return 0
 	default:
-		fmt.Fprintf(d.stderr, "flick: unknown subcommand %q\n", args[0])
+		_, _ = fmt.Fprintf(d.stderr, "flick: unknown subcommand %q\n", args[0])
 		usage(d.stderr)
 		return 2
 	}
@@ -154,5 +154,5 @@ func runClear(d deps) {
 
 // usage prints the subcommand summary to w.
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "usage: flick <hook|clear|version>")
+	_, _ = fmt.Fprintln(w, "usage: flick <hook|clear|version>")
 }
