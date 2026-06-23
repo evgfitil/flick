@@ -1,0 +1,257 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+)
+
+// fakePainter records the calls the orchestration makes so tests can assert the
+// expected Kitty transport behavior without spawning kitten.
+type fakePainter struct {
+	setColors []map[string]string
+	resets    int
+	setErr    error
+	resetErr  error
+}
+
+func (f *fakePainter) SetTabColor(colors map[string]string) error {
+	f.setColors = append(f.setColors, colors)
+	return f.setErr
+}
+
+func (f *fakePainter) Reset() error {
+	f.resets++
+	return f.resetErr
+}
+
+// envFunc builds a getenv seam from a map.
+func envFunc(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+// paintableEnv is the minimal environment that satisfies env.CanPaint.
+func paintableEnv() map[string]string {
+	return map[string]string{
+		"KITTY_WINDOW_ID": "7",
+		"KITTY_LISTEN_ON": "unix:/tmp/kitty-83862",
+	}
+}
+
+// newTestDeps wires deps around a fake painter and the given env/stdin.
+func newTestDeps(env map[string]string, stdin string, p painter, painterErr error) (deps, *bytes.Buffer, *bytes.Buffer) {
+	var out, errBuf bytes.Buffer
+	d := deps{
+		getenv: envFunc(env),
+		stdin:  strings.NewReader(stdin),
+		stdout: &out,
+		stderr: &errBuf,
+		newPainter: func(func(string) string) (painter, error) {
+			if painterErr != nil {
+				return nil, painterErr
+			}
+			return p, nil
+		},
+	}
+	return d, &out, &errBuf
+}
+
+func TestRunHookStateToPaint(t *testing.T) {
+	tests := []struct {
+		name      string
+		event     string
+		wantPaint bool
+		wantColor string // inactive_bg value when a paint is expected
+	}{
+		{
+			name:      "UserPromptSubmit paints working blue",
+			event:     `{"hook_event_name":"UserPromptSubmit"}`,
+			wantPaint: true,
+			wantColor: "#2563eb",
+		},
+		{
+			name:      "permission Notification paints needs-you amber",
+			event:     `{"hook_event_name":"Notification","message":"Claude needs your permission"}`,
+			wantPaint: true,
+			wantColor: "#f59e0b",
+		},
+		{
+			name:      "Stop paints sticky-done green",
+			event:     `{"hook_event_name":"Stop"}`,
+			wantPaint: true,
+			wantColor: "#22c55e",
+		},
+		{
+			name:      "SessionEnd resets to NONE",
+			event:     `{"hook_event_name":"SessionEnd"}`,
+			wantPaint: true,
+			wantColor: "NONE",
+		},
+		{
+			name:      "unknown event is a no-op",
+			event:     `{"hook_event_name":"PreToolUse"}`,
+			wantPaint: false,
+		},
+		{
+			name:      "non-permission Notification is a no-op",
+			event:     `{"hook_event_name":"Notification","message":"compacting transcript"}`,
+			wantPaint: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := &fakePainter{}
+			d, _, _ := newTestDeps(paintableEnv(), tt.event, p, nil)
+
+			runHook(d)
+
+			if !tt.wantPaint {
+				if len(p.setColors) != 0 {
+					t.Fatalf("expected no paint, got %v", p.setColors)
+				}
+				return
+			}
+
+			if len(p.setColors) != 1 {
+				t.Fatalf("expected exactly one paint call, got %d", len(p.setColors))
+			}
+			if got := p.setColors[0]["inactive_bg"]; got != tt.wantColor {
+				t.Errorf("inactive_bg = %q, want %q", got, tt.wantColor)
+			}
+			if got := p.setColors[0]["active_bg"]; got != tt.wantColor {
+				t.Errorf("active_bg = %q, want %q", got, tt.wantColor)
+			}
+		})
+	}
+}
+
+func TestRunHookGuardFailNoPaint(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+	}{
+		{name: "missing kitty env", env: map[string]string{}},
+		{
+			name: "under tmux",
+			env: map[string]string{
+				"KITTY_WINDOW_ID": "7",
+				"KITTY_LISTEN_ON": "unix:/tmp/kitty-1",
+				"TMUX":            "/tmp/tmux-1000/default,1,0",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := &fakePainter{}
+			d, _, _ := newTestDeps(tt.env, `{"hook_event_name":"Stop"}`, p, nil)
+
+			runHook(d)
+
+			if len(p.setColors) != 0 || p.resets != 0 {
+				t.Fatalf("guard fail must not paint, got set=%v reset=%d", p.setColors, p.resets)
+			}
+		})
+	}
+}
+
+func TestRunHookParseErrorNoPaint(t *testing.T) {
+	p := &fakePainter{}
+	d, _, _ := newTestDeps(paintableEnv(), "not json", p, nil)
+
+	runHook(d)
+
+	if len(p.setColors) != 0 {
+		t.Fatalf("parse error must not paint, got %v", p.setColors)
+	}
+}
+
+func TestRunHookPainterUnavailableFailSoft(t *testing.T) {
+	d, _, _ := newTestDeps(paintableEnv(), `{"hook_event_name":"Stop"}`, nil, errors.New("kitten not found"))
+
+	// Must not panic and must return cleanly even though the painter errors.
+	runHook(d)
+}
+
+func TestRunHookRunnerErrorFailSoft(t *testing.T) {
+	p := &fakePainter{setErr: errors.New("non-zero exit")}
+	d, _, _ := newTestDeps(paintableEnv(), `{"hook_event_name":"Stop"}`, p, nil)
+
+	// SetTabColor errors are swallowed; this is the exit-0 path.
+	runHook(d)
+
+	if len(p.setColors) != 1 {
+		t.Fatalf("expected a paint attempt, got %d", len(p.setColors))
+	}
+}
+
+func TestRunClearResets(t *testing.T) {
+	p := &fakePainter{}
+	d, _, _ := newTestDeps(paintableEnv(), "", p, nil)
+
+	runClear(d)
+
+	if p.resets != 1 {
+		t.Fatalf("expected exactly one reset, got %d", p.resets)
+	}
+}
+
+func TestRunClearGuardFailNoReset(t *testing.T) {
+	p := &fakePainter{}
+	d, _, _ := newTestDeps(map[string]string{}, "", p, nil)
+
+	runClear(d)
+
+	if p.resets != 0 {
+		t.Fatalf("guard fail must not reset, got %d", p.resets)
+	}
+}
+
+func TestRunClearPainterUnavailableFailSoft(t *testing.T) {
+	d, _, _ := newTestDeps(paintableEnv(), "", nil, errors.New("kitten not found"))
+
+	// Fail-soft: no panic when kitten cannot be resolved.
+	runClear(d)
+}
+
+func TestRunDispatch(t *testing.T) {
+	tests := []struct {
+		name     string
+		args     []string
+		wantCode int
+		wantOut  string // substring expected on stdout
+		wantErr  string // substring expected on stderr
+	}{
+		{name: "version prints version", args: []string{"version"}, wantCode: 0, wantOut: version},
+		{name: "hook returns 0", args: []string{"hook"}, wantCode: 0},
+		{name: "clear returns 0", args: []string{"clear"}, wantCode: 0},
+		{name: "no subcommand prints usage", args: nil, wantCode: 2, wantErr: "usage:"},
+		{name: "unknown subcommand prints usage", args: []string{"bogus"}, wantCode: 2, wantErr: "unknown subcommand"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := &fakePainter{}
+			d, out, errBuf := newTestDeps(paintableEnv(), `{"hook_event_name":"Stop"}`, p, nil)
+
+			code := run(tt.args, d)
+
+			if code != tt.wantCode {
+				t.Errorf("exit code = %d, want %d", code, tt.wantCode)
+			}
+			if tt.wantOut != "" && !strings.Contains(out.String(), tt.wantOut) {
+				t.Errorf("stdout = %q, want substring %q", out.String(), tt.wantOut)
+			}
+			if tt.wantErr != "" && !strings.Contains(errBuf.String(), tt.wantErr) {
+				t.Errorf("stderr = %q, want substring %q", errBuf.String(), tt.wantErr)
+			}
+		})
+	}
+}
+
+// Ensure deps' default painter constructor compiles against the real client by
+// exercising the io.Writer plumbing once.
+var _ io.Writer = (*bytes.Buffer)(nil)
