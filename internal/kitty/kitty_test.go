@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -78,6 +79,22 @@ func TestSetTabColorErrorPropagates(t *testing.T) {
 	}
 	if !errors.Is(err, runErr) {
 		t.Errorf("error chain lost: %v", err)
+	}
+}
+
+// TestExecRunnerRun exercises the real os/exec boundary: a successful command
+// returns its combined output, and a missing binary returns a non-nil error.
+func TestExecRunnerRun(t *testing.T) {
+	out, err := (ExecRunner{}).Run("echo", "hi")
+	if err != nil {
+		t.Fatalf("Run(echo): unexpected error: %v", err)
+	}
+	if strings.TrimSpace(string(out)) != "hi" {
+		t.Errorf("Run(echo) output = %q, want %q", out, "hi")
+	}
+
+	if _, err := (ExecRunner{}).Run("flick-no-such-binary-xyz"); err == nil {
+		t.Error("Run(missing binary): expected error, got nil")
 	}
 }
 

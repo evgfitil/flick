@@ -26,9 +26,14 @@ func TestEnabled(t *testing.T) {
 			want: false,
 		},
 		{
-			name: "FLICK_DEBUG=1 enables",
-			vars: map[string]string{"FLICK_DEBUG": "1"},
+			name: "FLICK_DEBUG=1 with HOME enables",
+			vars: map[string]string{"FLICK_DEBUG": "1", "HOME": "/home/u"},
 			want: true,
+		},
+		{
+			name: "FLICK_DEBUG=1 without a base dir stays disabled",
+			vars: map[string]string{"FLICK_DEBUG": "1"},
+			want: false,
 		},
 		{
 			name: "FLICK_DEBUG other value does not enable",
@@ -143,6 +148,16 @@ func TestDebugLogPathFallback(t *testing.T) {
 	want := filepath.Join(home, ".local", "state", "flick", "flick.log")
 	if _, err := os.Stat(want); err != nil {
 		t.Errorf("expected log at %q, stat err = %v", want, err)
+	}
+}
+
+// TestDebugLogDisabledWithoutBaseDir confirms FLICK_DEBUG=1 leaves the logger
+// disabled when neither XDG_STATE_HOME nor HOME is set, so flick never writes a
+// CWD-relative log file.
+func TestDebugLogDisabledWithoutBaseDir(t *testing.T) {
+	l := New(fakeGetenv(map[string]string{"FLICK_DEBUG": "1"}))
+	if l.Enabled() {
+		t.Error("expected logger disabled when no base dir resolves")
 	}
 }
 

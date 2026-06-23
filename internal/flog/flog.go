@@ -26,7 +26,12 @@ func New(getenv func(string) string) *Logger {
 		return &Logger{path: path}
 	}
 	if getenv("FLICK_DEBUG") == "1" {
-		return &Logger{path: filepath.Join(stateDir(getenv), "flick", "flick.log")}
+		// Only enable the default debug log when a base directory resolves to an
+		// absolute path; otherwise we would write into the process CWD, which is
+		// surprising. In that case leave the logger disabled.
+		if base := stateDir(getenv); base != "" {
+			return &Logger{path: filepath.Join(base, "flick", "flick.log")}
+		}
 	}
 	return &Logger{}
 }
@@ -56,10 +61,14 @@ func (l *Logger) Logf(format string, args ...any) {
 
 // stateDir resolves the base directory for the default debug log, honoring
 // XDG_STATE_HOME and falling back to ~/.local/state per the XDG Base Directory
-// spec.
+// spec. It returns an empty string when neither XDG_STATE_HOME nor HOME is set,
+// so callers can avoid writing to a relative (CWD-relative) path.
 func stateDir(getenv func(string) string) string {
 	if dir := getenv("XDG_STATE_HOME"); dir != "" {
 		return dir
 	}
-	return filepath.Join(getenv("HOME"), ".local", "state")
+	if home := getenv("HOME"); home != "" {
+		return filepath.Join(home, ".local", "state")
+	}
+	return ""
 }

@@ -3,8 +3,6 @@
 package state
 
 import (
-	"strings"
-
 	"github.com/evgfitil/flick/internal/event"
 )
 
@@ -44,23 +42,21 @@ func (s State) String() string {
 
 // FromEvent maps a hook event to a tab state. The mapping mirrors the state
 // model in the MVP plan: UserPromptSubmit supersedes any prior color with
-// Working, a permission Notification is NeedsYou, Stop is the sticky Done
-// state, SessionEnd clears the tab, and anything else is ignored.
+// Working, a Notification is NeedsYou, Stop is the sticky Done state, SessionEnd
+// clears the tab, and anything else is ignored.
 //
-// Notification filtering is primarily the job of the settings.json
-// "permission_prompt" matcher (matcher-only, per the Task 1 findings). flick
-// only inspects the free-text message opportunistically: an empty or
-// permission-like message keeps the matcher's verdict (NeedsYou), while a
-// message that clearly is not a permission prompt is ignored.
+// Notification discrimination is matcher-only, per the Task 1 findings: the
+// settings.json "permission_prompt" matcher decides which Notifications reach
+// flick, so any Notification that arrives is treated as NeedsYou. The free-text
+// message wording is not a stable contract and is deliberately not inspected —
+// doing so could silently drop a real permission prompt the matcher already
+// vouched for.
 func FromEvent(e event.HookEvent) State {
 	switch e.HookEventName {
 	case "UserPromptSubmit":
 		return Working
 	case "Notification":
-		if isPermissionNotification(e.Message) {
-			return NeedsYou
-		}
-		return Ignore
+		return NeedsYou
 	case "Stop":
 		return Done
 	case "SessionEnd":
@@ -68,23 +64,4 @@ func FromEvent(e event.HookEvent) State {
 	default:
 		return Ignore
 	}
-}
-
-// isPermissionNotification reports whether a Notification message should be
-// treated as a request for user action. An empty message yields true so the
-// settings.json matcher stays authoritative; a non-empty message is treated as
-// actionable only when it contains a permission-like keyword.
-func isPermissionNotification(message string) bool {
-	if message == "" {
-		return true
-	}
-
-	msg := strings.ToLower(message)
-	keywords := []string{"permission", "approve", "waiting for your input", "needs your"}
-	for _, kw := range keywords {
-		if strings.Contains(msg, kw) {
-			return true
-		}
-	}
-	return false
 }

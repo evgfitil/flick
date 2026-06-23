@@ -95,9 +95,12 @@ func TestRunHookStateToPaint(t *testing.T) {
 			wantPaint: false,
 		},
 		{
-			name:      "non-permission Notification is a no-op",
+			// Matcher-only: any Notification that reaches flick paints needs-you
+			// amber, regardless of the free-text message wording.
+			name:      "Notification paints needs-you amber regardless of message",
 			event:     `{"hook_event_name":"Notification","message":"compacting transcript"}`,
-			wantPaint: false,
+			wantPaint: true,
+			wantColor: "#f59e0b",
 		},
 	}
 

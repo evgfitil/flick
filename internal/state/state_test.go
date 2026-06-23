@@ -28,14 +28,12 @@ func TestFromEvent(t *testing.T) {
 			want: NeedsYou,
 		},
 		{
-			name: "Notification waiting for input -> NeedsYou",
-			ev:   event.HookEvent{HookEventName: "Notification", Message: "Claude is waiting for your input"},
-			want: NeedsYou,
-		},
-		{
-			name: "non-permission Notification -> Ignore",
+			// Matcher-only: any Notification reaching flick is trusted, so even a
+			// message whose wording does not look like a permission prompt still
+			// paints NeedsYou. flick must not second-guess the settings.json matcher.
+			name: "Notification with unrelated message -> NeedsYou (matcher authoritative)",
 			ev:   event.HookEvent{HookEventName: "Notification", Message: "Background task finished"},
-			want: Ignore,
+			want: NeedsYou,
 		},
 		{
 			name: "Stop -> Done (sticky)",
