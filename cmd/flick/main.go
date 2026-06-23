@@ -75,6 +75,19 @@ func run(args []string, d deps) int {
 		return 2
 	}
 
+	// All subcommands are nullary; reject extra arguments at the dispatch layer
+	// (exit 2) rather than silently accepting them, mirroring the unknown
+	// subcommand path. This is CLI-misuse validation, distinct from the
+	// always-exit-0 fail-soft contract that governs runtime operation failures.
+	switch args[0] {
+	case "hook", "clear", "version":
+		if len(args) > 1 {
+			_, _ = fmt.Fprintf(d.stderr, "flick: %s takes no arguments\n", args[0])
+			usage(d.stderr)
+			return 2
+		}
+	}
+
 	switch args[0] {
 	case "hook":
 		runHook(d)

@@ -75,6 +75,9 @@ func (c *Client) SetTabColor(colors map[string]string) error {
 	if len(colors) == 0 {
 		return nil
 	}
+	if c.runner == nil {
+		return errors.New("kitty: client has no runner")
+	}
 
 	args := []string{"@", "set-tab-color", "--self"}
 	args = append(args, colorArgs(colors)...)

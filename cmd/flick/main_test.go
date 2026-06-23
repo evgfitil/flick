@@ -233,6 +233,9 @@ func TestRunDispatch(t *testing.T) {
 		{name: "clear returns 0", args: []string{"clear"}, wantCode: 0},
 		{name: "no subcommand prints usage", args: nil, wantCode: 2, wantErr: "usage:"},
 		{name: "unknown subcommand prints usage", args: []string{"bogus"}, wantCode: 2, wantErr: "unknown subcommand"},
+		{name: "hook rejects extra args", args: []string{"hook", "foo"}, wantCode: 2, wantErr: "takes no arguments"},
+		{name: "clear rejects extra args", args: []string{"clear", "foo"}, wantCode: 2, wantErr: "takes no arguments"},
+		{name: "version rejects extra args", args: []string{"version", "foo"}, wantCode: 2, wantErr: "takes no arguments"},
 	}
 
 	for _, tt := range tests {

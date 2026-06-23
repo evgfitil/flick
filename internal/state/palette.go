@@ -70,7 +70,10 @@ func (p Palette) Colors(s State) (map[string]string, bool) {
 }
 
 // isValidColor reports whether s is a color flick will pass to Kitty: either a
-// hex color (#rgb, #rrggbb, or #rrggbbaa) or a plain alphabetic color name.
+// hex color (#rgb, #rrggbb, or #rrggbbaa) or a named color. Kitty's named
+// colors include X11 names that carry a numeric suffix (e.g. gray50,
+// dodgerblue2), so a name may contain digits after its leading letter; a
+// purely numeric string is not a color name.
 func isValidColor(s string) bool {
 	if s == "" {
 		return false
@@ -89,8 +92,16 @@ func isValidColor(s string) bool {
 		return true
 	}
 
-	for _, r := range s {
-		if !isLetter(r) {
+	// A color name must start with a letter; remaining runes may be letters or
+	// digits (X11 names such as gray50 or dodgerblue2).
+	for i, r := range s {
+		if i == 0 {
+			if !isLetter(r) {
+				return false
+			}
+			continue
+		}
+		if !isLetter(r) && !isDigit(r) {
 			return false
 		}
 	}
@@ -103,4 +114,8 @@ func isHexDigit(r rune) bool {
 
 func isLetter(r rune) bool {
 	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
+}
+
+func isDigit(r rune) bool {
+	return r >= '0' && r <= '9'
 }

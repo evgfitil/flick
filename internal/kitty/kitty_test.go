@@ -82,6 +82,20 @@ func TestSetTabColorErrorPropagates(t *testing.T) {
 	}
 }
 
+// TestNilRunnerReturnsError verifies that a Client constructed with a nil
+// Runner reports an error instead of panicking, so a misconstructed client
+// still fails soft.
+func TestNilRunnerReturnsError(t *testing.T) {
+	c := NewClient("kitten", nil)
+
+	if err := c.SetTabColor(map[string]string{"inactive_bg": "#fff"}); err == nil {
+		t.Error("SetTabColor with nil runner: expected error, got nil")
+	}
+	if err := c.Reset(); err == nil {
+		t.Error("Reset with nil runner: expected error, got nil")
+	}
+}
+
 // TestExecRunnerRun exercises the real os/exec boundary: a successful command
 // returns its combined output, and a missing binary returns a non-nil error.
 func TestExecRunnerRun(t *testing.T) {
