@@ -1,0 +1,167 @@
+// Command flick is a Claude Code hook that colors the current Kitty terminal
+// tab according to session state. It dispatches on a subcommand:
+//
+//	flick hook      read a hook event on stdin and paint the tab
+//	flick clear     reset the tab color to the Kitty default
+//	flick version   print the flick version
+//
+// The hook and clear subcommands are fail-soft: on a guard failure or any
+// error they log (when diagnostics are enabled) and exit 0, so flick never
+// disrupts a Claude Code session.
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/evgfitil/flick/internal/env"
+	"github.com/evgfitil/flick/internal/event"
+	"github.com/evgfitil/flick/internal/flog"
+	"github.com/evgfitil/flick/internal/kitty"
+	"github.com/evgfitil/flick/internal/state"
+)
+
+const version = "0.1.0-mvp"
+
+type painter interface {
+	SetTabColor(colors map[string]string) error
+	Reset() error
+}
+
+// deps bundles the injectable dependencies of the orchestration so hook and
+// clear can be tested without touching the real environment, stdin, or kitten.
+type deps struct {
+	getenv func(string) string
+	stdin  io.Reader
+	stdout io.Writer
+	stderr io.Writer
+	// newPainter resolves and constructs the Kitty transport. It returns an
+	// error when kitten cannot be located so callers can fail soft.
+	newPainter func(getenv func(string) string) (painter, error)
+}
+
+func main() {
+	d := deps{
+		getenv:     os.Getenv,
+		stdin:      os.Stdin,
+		stdout:     os.Stdout,
+		stderr:     os.Stderr,
+		newPainter: defaultPainter,
+	}
+	os.Exit(run(os.Args[1:], d))
+}
+
+// defaultPainter resolves kitten from the environment and returns a real Kitty
+// client backed by the exec runner.
+func defaultPainter(getenv func(string) string) (painter, error) {
+	kitten, err := kitty.ResolveKitten(getenv)
+	if err != nil {
+		return nil, err
+	}
+	return kitty.NewClient(kitten, kitty.ExecRunner{}), nil
+}
+
+// run dispatches on the subcommand and returns the process exit code. The hook
+// and clear subcommands always return 0 (fail-soft); version returns 0; an
+// unknown or missing subcommand prints usage and returns 2.
+func run(args []string, d deps) int {
+	if len(args) == 0 {
+		usage(d.stderr)
+		return 2
+	}
+
+	// All subcommands are nullary; reject extra arguments at the dispatch layer
+	// (exit 2) rather than silently accepting them, mirroring the unknown
+	// subcommand path. This is CLI-misuse validation, distinct from the
+	// always-exit-0 fail-soft contract that governs runtime operation failures.
+	switch args[0] {
+	case "hook", "clear", "version":
+		if len(args) > 1 {
+			_, _ = fmt.Fprintf(d.stderr, "flick: %s takes no arguments\n", args[0])
+			usage(d.stderr)
+			return 2
+		}
+	}
+
+	switch args[0] {
+	case "hook":
+		runHook(d)
+		return 0
+	case "clear":
+		runClear(d)
+		return 0
+	case "version":
+		_, _ = fmt.Fprintln(d.stdout, version)
+		return 0
+	default:
+		_, _ = fmt.Fprintf(d.stderr, "flick: unknown subcommand %q\n", args[0])
+		usage(d.stderr)
+		return 2
+	}
+}
+
+// runHook reads a hook event from stdin, maps it to a tab state, and paints the
+// Kitty tab. Every failure path logs (when enabled) and returns without error:
+// the hook must never disrupt Claude.
+func runHook(d deps) {
+	log := flog.New(d.getenv)
+
+	if !env.CanPaint(d.getenv) {
+		log.Logf("hook: guard failed, not in an addressable Kitty tab; no-op")
+		return
+	}
+
+	e, err := event.Parse(d.stdin)
+	if err != nil {
+		log.Logf("hook: parse failed: %v", err)
+		return
+	}
+
+	s := state.FromEvent(e)
+	log.Logf("hook: event=%q state=%s", e.HookEventName, s)
+	if s == state.Ignore {
+		return
+	}
+
+	colors, ok := state.LoadPalette(d.getenv).Colors(s)
+	if !ok {
+		return
+	}
+
+	p, err := d.newPainter(d.getenv)
+	if err != nil {
+		log.Logf("hook: kitten unavailable: %v", err)
+		return
+	}
+
+	if err := p.SetTabColor(colors); err != nil {
+		log.Logf("hook: set-tab-color failed: %v", err)
+	}
+}
+
+// runClear resets the current Kitty tab color. Like runHook it is fail-soft and
+// returns without error on any failure.
+func runClear(d deps) {
+	log := flog.New(d.getenv)
+
+	if !env.CanPaint(d.getenv) {
+		log.Logf("clear: guard failed, not in an addressable Kitty tab; no-op")
+		return
+	}
+
+	p, err := d.newPainter(d.getenv)
+	if err != nil {
+		log.Logf("clear: kitten unavailable: %v", err)
+		return
+	}
+
+	if err := p.Reset(); err != nil {
+		log.Logf("clear: reset failed: %v", err)
+	}
+}
+
+// usage prints the subcommand summary to w.
+func usage(w io.Writer) {
+	_, _ = fmt.Fprintln(w, "usage: flick <hook|clear|version>")
+}

@@ -5,3 +5,6 @@
 /README.md
 /docs/RESEARCH.md
 /docs/REVIEW-DECISIONS.tmp.md
+
+# Built binary (use `go build`/`go install` locally).
+/flick
