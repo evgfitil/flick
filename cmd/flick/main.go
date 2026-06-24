@@ -22,12 +22,8 @@ import (
 	"github.com/evgfitil/flick/internal/state"
 )
 
-// version is the flick build version, printed by the version subcommand.
 const version = "0.1.0-mvp"
 
-// painter is the subset of kitty.Client the orchestration needs. Defining it
-// here (consumer side) lets tests inject a fake transport without spawning
-// kitten.
 type painter interface {
 	SetTabColor(colors map[string]string) error
 	Reset() error
