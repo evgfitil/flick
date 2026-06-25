@@ -6,14 +6,13 @@ import (
 )
 
 func TestDefaultPalette(t *testing.T) {
-	p := DefaultPalette()
-	want := Palette{
-		Working:  StateColors{Accent: defaultAccent, ActiveBg: defaultWorking, InactiveBg: defaultWorking},
-		NeedsYou: StateColors{Accent: defaultAccent, ActiveBg: defaultNeedsYou, InactiveBg: defaultNeedsYou},
-		Done:     StateColors{Accent: defaultAccent, ActiveBg: defaultDone, InactiveBg: defaultDone},
+	sig, ok := ThemeByName(defaultThemeName)
+	if !ok {
+		t.Fatalf("default theme %q not registered", defaultThemeName)
 	}
-	if p != want {
-		t.Errorf("DefaultPalette() = %+v, want %+v", p, want)
+	want := sig.Variant(defaultAppearanceName)
+	if p := DefaultPalette(); p != want {
+		t.Errorf("DefaultPalette() = %+v, want %+v (Signal/light)", p, want)
 	}
 }
 
@@ -38,16 +37,16 @@ func TestLoadPalette(t *testing.T) {
 				"FLICK_COLOR_DONE":      "#33445566",
 			},
 			want: Palette{
-				Working:  StateColors{Accent: defaultAccent, ActiveBg: "#111111", InactiveBg: "#111111"},
-				NeedsYou: StateColors{Accent: defaultAccent, ActiveBg: "#222", InactiveBg: "#222"},
-				Done:     StateColors{Accent: defaultAccent, ActiveBg: "#33445566", InactiveBg: "#33445566"},
+				Working:  StateColors{Accent: def.Working.Accent, ActiveBg: "#111111", InactiveBg: "#111111"},
+				NeedsYou: StateColors{Accent: def.NeedsYou.Accent, ActiveBg: "#222", InactiveBg: "#222"},
+				Done:     StateColors{Accent: def.Done.Accent, ActiveBg: "#33445566", InactiveBg: "#33445566"},
 			},
 		},
 		{
 			name: "valid color name override",
 			env:  map[string]string{"FLICK_COLOR_WORKING": "purple"},
 			want: Palette{
-				Working:  StateColors{Accent: defaultAccent, ActiveBg: "purple", InactiveBg: "purple"},
+				Working:  StateColors{Accent: def.Working.Accent, ActiveBg: "purple", InactiveBg: "purple"},
 				NeedsYou: def.NeedsYou,
 				Done:     def.Done,
 			},
@@ -85,22 +84,22 @@ func TestPaletteColors(t *testing.T) {
 		{
 			name: "Working paints four keys", state: Working, wantPaint: true,
 			want: map[string]string{
-				"active_fg": defaultAccent, "inactive_fg": defaultAccent,
-				"active_bg": defaultWorking, "inactive_bg": defaultWorking,
+				"active_fg": p.Working.Accent, "inactive_fg": p.Working.Accent,
+				"active_bg": p.Working.ActiveBg, "inactive_bg": p.Working.InactiveBg,
 			},
 		},
 		{
 			name: "NeedsYou paints four keys", state: NeedsYou, wantPaint: true,
 			want: map[string]string{
-				"active_fg": defaultAccent, "inactive_fg": defaultAccent,
-				"active_bg": defaultNeedsYou, "inactive_bg": defaultNeedsYou,
+				"active_fg": p.NeedsYou.Accent, "inactive_fg": p.NeedsYou.Accent,
+				"active_bg": p.NeedsYou.ActiveBg, "inactive_bg": p.NeedsYou.InactiveBg,
 			},
 		},
 		{
 			name: "Done paints four keys", state: Done, wantPaint: true,
 			want: map[string]string{
-				"active_fg": defaultAccent, "inactive_fg": defaultAccent,
-				"active_bg": defaultDone, "inactive_bg": defaultDone,
+				"active_fg": p.Done.Accent, "inactive_fg": p.Done.Accent,
+				"active_bg": p.Done.ActiveBg, "inactive_bg": p.Done.InactiveBg,
 			},
 		},
 		{

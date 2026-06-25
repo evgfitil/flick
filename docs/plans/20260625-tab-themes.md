@@ -106,22 +106,22 @@ reset path, and a new config layer wired in at `cmd/flick`.
 
 ### Task 2: Built-in themes registry and palette resolution
 
-- [ ] add `internal/state/themes.go` with a `Theme{Name string; Light, Dark
+- [x] add `internal/state/themes.go` with a `Theme{Name string; Light, Dark
   Palette}` and a registry for `signal` / `terra` / `glacier` using the verified
   hex values from ADR 0002 (slot order working / needs-you / done).
-- [ ] add lookup helpers: `ThemeByName(name) (Theme, bool)`,
+- [x] add lookup helpers: `ThemeByName(name) (Theme, bool)`,
   `(Theme).Variant(appearance string) Palette`, and validation predicates
   (`ValidTheme`, `ValidAppearance`) for the caller to log unknown values.
-- [ ] repoint `DefaultPalette()` to Signal/light (the new built-in default per
+- [x] repoint `DefaultPalette()` to Signal/light (the new built-in default per
   ADR 0002).
-- [ ] add `ResolvePalette(getenv func(string) string, theme, appearance string)
+- [x] add `ResolvePalette(getenv func(string) string, theme, appearance string)
   Palette`: resolve theme+variant (fall back to Signal/light on unknown), then
   apply the `FLICK_COLOR_WORKING/NEEDS_YOU/DONE` escape hatch overriding each
   state's `ActiveBg` and `InactiveBg` with the single given color (accent kept).
-- [ ] write `internal/state/themes_test.go`: every theme/variant exposes the
+- [x] write `internal/state/themes_test.go`: every theme/variant exposes the
   exact ADR hex; `ResolvePalette` returns the right variant; unknown
   theme/appearance falls back to Signal/light; `FLICK_COLOR_*` overrides bg only.
-- [ ] run `go test ./...` — must pass before Task 3.
+- [x] run `go test ./...` — must pass before Task 3.
 
 ### Task 3: YAML config package
 

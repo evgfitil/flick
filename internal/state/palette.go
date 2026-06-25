@@ -1,15 +1,5 @@
 package state
 
-// Default per-state colors used by DefaultPalette until repointed to a built-in
-// theme in Task 2. Working is blue, NeedsYou is amber, Done is green; each pairs
-// a neutral accent (tab title) with active/inactive backgrounds.
-const (
-	defaultWorking  = "#2563eb"
-	defaultNeedsYou = "#f59e0b"
-	defaultDone     = "#22c55e"
-	defaultAccent   = "#ffffff"
-)
-
 // resetColor is the Kitty sentinel that reverts a tab color to the theme
 // default.
 const resetColor = "NONE"
@@ -30,14 +20,11 @@ type Palette struct {
 	Done     StateColors
 }
 
-// DefaultPalette returns the built-in palette. This is a temporary inline
-// palette repointed to the Signal/light theme in Task 2.
+// DefaultPalette returns the built-in default palette: the Signal theme, light
+// variant (ADR 0002).
 func DefaultPalette() Palette {
-	return Palette{
-		Working:  StateColors{Accent: defaultAccent, ActiveBg: defaultWorking, InactiveBg: defaultWorking},
-		NeedsYou: StateColors{Accent: defaultAccent, ActiveBg: defaultNeedsYou, InactiveBg: defaultNeedsYou},
-		Done:     StateColors{Accent: defaultAccent, ActiveBg: defaultDone, InactiveBg: defaultDone},
-	}
+	t, _ := ThemeByName(defaultThemeName)
+	return t.Variant(defaultAppearanceName)
 }
 
 // LoadPalette builds a palette from the FLICK_COLOR_WORKING,

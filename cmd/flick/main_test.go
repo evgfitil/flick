@@ -59,35 +59,42 @@ func newTestDeps(env map[string]string, stdin string, p painter, painterErr erro
 }
 
 func TestRunHookStateToPaint(t *testing.T) {
+	// Default theme is Signal/light (ADR 0002); each state paints a distinct
+	// active_bg and inactive_bg.
 	tests := []struct {
-		name      string
-		event     string
-		wantPaint bool
-		wantColor string // inactive_bg value when a paint is expected
+		name           string
+		event          string
+		wantPaint      bool
+		wantActiveBg   string
+		wantInactiveBg string
 	}{
 		{
-			name:      "UserPromptSubmit paints working blue",
-			event:     `{"hook_event_name":"UserPromptSubmit"}`,
-			wantPaint: true,
-			wantColor: "#2563eb",
+			name:           "UserPromptSubmit paints working (signal/light)",
+			event:          `{"hook_event_name":"UserPromptSubmit"}`,
+			wantPaint:      true,
+			wantActiveBg:   "#b9cbd8",
+			wantInactiveBg: "#cbd4d8",
 		},
 		{
-			name:      "permission Notification paints needs-you amber",
-			event:     `{"hook_event_name":"Notification","message":"Claude needs your permission"}`,
-			wantPaint: true,
-			wantColor: "#f59e0b",
+			name:           "permission Notification paints needs-you (signal/light)",
+			event:          `{"hook_event_name":"Notification","message":"Claude needs your permission"}`,
+			wantPaint:      true,
+			wantActiveBg:   "#ddcfb3",
+			wantInactiveBg: "#dcd5c5",
 		},
 		{
-			name:      "Stop paints sticky-done green",
-			event:     `{"hook_event_name":"Stop"}`,
-			wantPaint: true,
-			wantColor: "#22c55e",
+			name:           "Stop paints sticky-done (signal/light)",
+			event:          `{"hook_event_name":"Stop"}`,
+			wantPaint:      true,
+			wantActiveBg:   "#cdc4d8",
+			wantInactiveBg: "#d4d0d8",
 		},
 		{
-			name:      "SessionEnd resets to NONE",
-			event:     `{"hook_event_name":"SessionEnd"}`,
-			wantPaint: true,
-			wantColor: "NONE",
+			name:           "SessionEnd resets to NONE",
+			event:          `{"hook_event_name":"SessionEnd"}`,
+			wantPaint:      true,
+			wantActiveBg:   "NONE",
+			wantInactiveBg: "NONE",
 		},
 		{
 			name:      "unknown event is a no-op",
@@ -95,12 +102,13 @@ func TestRunHookStateToPaint(t *testing.T) {
 			wantPaint: false,
 		},
 		{
-			// Matcher-only: any Notification that reaches flick paints needs-you
-			// amber, regardless of the free-text message wording.
-			name:      "Notification paints needs-you amber regardless of message",
-			event:     `{"hook_event_name":"Notification","message":"compacting transcript"}`,
-			wantPaint: true,
-			wantColor: "#f59e0b",
+			// Matcher-only: any Notification that reaches flick paints needs-you,
+			// regardless of the free-text message wording.
+			name:           "Notification paints needs-you regardless of message",
+			event:          `{"hook_event_name":"Notification","message":"compacting transcript"}`,
+			wantPaint:      true,
+			wantActiveBg:   "#ddcfb3",
+			wantInactiveBg: "#dcd5c5",
 		},
 	}
 
@@ -121,11 +129,11 @@ func TestRunHookStateToPaint(t *testing.T) {
 			if len(p.setColors) != 1 {
 				t.Fatalf("expected exactly one paint call, got %d", len(p.setColors))
 			}
-			if got := p.setColors[0]["inactive_bg"]; got != tt.wantColor {
-				t.Errorf("inactive_bg = %q, want %q", got, tt.wantColor)
+			if got := p.setColors[0]["inactive_bg"]; got != tt.wantInactiveBg {
+				t.Errorf("inactive_bg = %q, want %q", got, tt.wantInactiveBg)
 			}
-			if got := p.setColors[0]["active_bg"]; got != tt.wantColor {
-				t.Errorf("active_bg = %q, want %q", got, tt.wantColor)
+			if got := p.setColors[0]["active_bg"]; got != tt.wantActiveBg {
+				t.Errorf("active_bg = %q, want %q", got, tt.wantActiveBg)
 			}
 		})
 	}
