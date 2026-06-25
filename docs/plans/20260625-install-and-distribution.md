@@ -155,12 +155,20 @@ versioning (the `vX.Y.Z` tag flows into `flick version`).
 
 ### Task 6: GoReleaser configuration
 
-- [ ] add `.goreleaser.yaml`: builds for `darwin`/`linux` × `amd64`/`arm64`
+- [x] add `.goreleaser.yaml`: builds for `darwin`/`linux` × `amd64`/`arm64`
   (CGO disabled, trimpath, version stamped via the module tag), `archives` (tar.gz)
   and `checksum` (`checksums.txt`), and a `brews` block targeting
   `evgfitil/homebrew-tap` with a `flick install` caveat and the MIT license.
-- [ ] validate with `goreleaser check` (note in the plan if `goreleaser` is not
+- [x] validate with `goreleaser check` (note in the plan if `goreleaser` is not
   installed locally — it then runs in CI).
+- ⚠️ scope change: GoReleaser 2.16 deprecated `brews` (binary-download
+  formulae); used `homebrew_casks` instead so `goreleaser check` passes. Casks
+  are macOS-only, so the tap covers macOS Homebrew and Linux users install via
+  `install.sh` (Task 8) — the "macOS and Linux via brew" claim narrows to
+  macOS-via-brew + Linux-via-installer. Casks carry no `license` stanza, so MIT
+  lives in `LICENSE` and the GitHub Release rather than the cask. Added a
+  post-install `xattr` hook to clear the Gatekeeper quarantine on the unsigned
+  binary. `goreleaser` v2.16.0 is installed locally; `goreleaser check` passes.
 
 ### Task 7: release workflow
 

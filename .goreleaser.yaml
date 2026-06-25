@@ -1,0 +1,67 @@
+# GoReleaser configuration for flick.
+# See https://goreleaser.com for the full reference.
+version: 2
+
+project_name: flick
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: flick
+    main: ./cmd/flick
+    binary: flick
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    goos:
+      - darwin
+      - linux
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: flick
+    formats:
+      - tar.gz
+    name_template: >-
+      {{ .ProjectName }}_
+      {{- .Version }}_
+      {{- .Os }}_
+      {{- .Arch }}
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# GoReleaser deprecated `brews` (binary-download formulae) in favor of
+# `homebrew_casks`; Homebrew now expects precompiled binaries as casks. Casks
+# are macOS-only, so Linux users install via install.sh (the curl | sh path).
+homebrew_casks:
+  - name: flick
+    repository:
+      owner: evgfitil
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/evgfitil/flick
+    description: Claude Code notification plugin for the Kitty terminal
+    caveats: |
+      To wire flick into Claude Code, run:
+        flick install
+      This idempotently registers the hooks in ~/.claude/settings.json and
+      prints the kitty.conf remote-control snippet. Undo with:
+        flick uninstall
+    # Strip the quarantine attribute so the unsigned binary runs without a
+    # Gatekeeper prompt.
+    hooks:
+      post:
+        install: |
+          if OS.mac?
+            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/flick"]
+          end
+
+release:
+  prerelease: auto
