@@ -158,13 +158,13 @@ reset path, and a new config layer wired in at `cmd/flick`.
 
 ### Task 5: Verify acceptance criteria
 
-- [ ] verify all Overview requirements: three themes, light/dark, YAML config,
+- [x] verify all Overview requirements: three themes, light/dark, YAML config,
   four-key paint, four-key clear, `FLICK_COLOR_*` still works, fail-soft intact.
-- [ ] verify edge cases: missing/malformed config, unknown theme/appearance,
+- [x] verify edge cases: missing/malformed config, unknown theme/appearance,
   `Ignore` events, non-Kitty environment (`CanPaint` false → no-op).
-- [ ] run full suite `go test ./... -cover`; verify coverage is at least at the
+- [x] run full suite `go test ./... -cover`; verify coverage is at least at the
   pre-change level (project standard ~80%+).
-- [ ] run the pre-commit gate: `gofmt -l .`, `go vet ./...`,
+- [x] run the pre-commit gate: `gofmt -l .`, `go vet ./...`,
   `golangci-lint run` — all clean.
 
 ### Task 6: Documentation
