@@ -191,11 +191,11 @@ versioning (the `vX.Y.Z` tag flows into `flick version`).
 
 ### Task 9: README updates
 
-- [ ] replace the manual install/hook sections in `README.md` with: install via
+- [x] replace the manual install/hook sections in `README.md` with: install via
   `brew install evgfitil/tap/flick` or the `curl | sh` installer, then
   `flick install`; document `flick install` / `flick uninstall` and `--dry-run`;
   keep the manual `settings.json` JSON as a "manual setup" fallback.
-- [ ] run `/mdlint` on `README.md`.
+- [x] run `/mdlint` on `README.md`.
 
 ### Task 10: Verify acceptance criteria
 

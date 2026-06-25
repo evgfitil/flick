@@ -32,11 +32,13 @@ without remote control, or inside `tmux`/`zellij`) it is a silent no-op.
   `KITTY_WINDOW_ID` and `KITTY_LISTEN_ON` from the terminal that started the
   session. If you run Claude Code in another terminal, in an editor's integrated
   terminal, or over plain SSH, `flick` is a silent no-op.
-- a **Go toolchain** (1.26+) to install from source.
+- a **Go toolchain** (1.26+) only if you install from source; the Homebrew tap
+  and the `curl | sh` installer ship a prebuilt binary and need no toolchain.
 
 Setup is three steps: install the binary, configure Kitty, and register the
-Claude Code hook. The Kitty socket must exist (restart Kitty after editing
-`kitty.conf`) before any paint can happen, so do that step before testing.
+Claude Code hooks with `flick install`. The Kitty socket must exist (restart
+Kitty after editing `kitty.conf`) before any paint can happen, so do that step
+before testing.
 
 ## How it works
 
@@ -53,6 +55,27 @@ prompt) → needs-you, `Stop` → sticky-done, `SessionEnd` → clear.
 
 ## Install
 
+Pick one of the three methods, then run `flick install` (see
+[Configure Claude Code](#configure-claude-code)).
+
+**Homebrew (macOS).** A Homebrew tap ships a prebuilt binary:
+
+```sh
+brew install evgfitil/tap/flick
+```
+
+**Linux installer.** A `curl | sh` script downloads the matching release
+archive, verifies its SHA-256 checksum, and installs the binary to
+`$HOME/.local/bin` (override with `PREFIX`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/evgfitil/flick/main/install.sh | sh
+```
+
+The installer warns if the install dir is not on your `PATH`.
+
+**From source (any platform).** With a Go toolchain:
+
 ```sh
 go install github.com/evgfitil/flick/cmd/flick@latest
 ```
@@ -63,15 +86,51 @@ Or from a checkout:
 go install ./cmd/flick
 ```
 
-This puts the `flick` binary in `$(go env GOPATH)/bin`; make sure that directory
-is on your `PATH`.
+`go install` puts the `flick` binary in `$(go env GOPATH)/bin`; make sure that
+directory is on your `PATH`.
 
 ## Configure Claude Code
 
-Add the hooks to `~/.claude/settings.json`. Each hook pipes its event JSON into
-`flick hook`. The `Notification` hook uses the `permission_prompt` matcher so
-only permission prompts paint the needs-you color (matcher-only discrimination —
-`flick` does not rely on the free-text message wording).
+Register flick's hooks with one command:
+
+```sh
+flick install
+```
+
+This idempotently writes the four Claude Code hooks into
+`~/.claude/settings.json`, using flick's **absolute** path so they fire
+regardless of the hook environment's `PATH`. Existing flick hooks are updated in
+place (re-running is safe), unrelated hooks and keys are preserved, and the prior
+file is backed up to `settings.json.bak-<timestamp>` before any write. After
+wiring the hooks, `flick install` prints the Kitty remote-control guidance (see
+[Configure Kitty](#configure-kitty)).
+
+Preview the change without touching anything:
+
+```sh
+flick install --dry-run     # prints the resulting settings.json, writes nothing
+```
+
+To remove the hooks again (emptied event arrays are pruned, foreign hooks stay):
+
+```sh
+flick uninstall             # --dry-run also supported
+```
+
+To confirm the hooks are firing, set `FLICK_DEBUG=1` where the hook process can
+see it — export it before launching Claude Code, or add an `env` block to
+`settings.json` — and watch the log (see
+[Environment variables](#environment-variables)).
+
+### Manual setup (fallback)
+
+If you prefer to edit `~/.claude/settings.json` yourself, add the hooks below.
+Each hook pipes its event JSON into `flick hook`. The `Notification` hook uses
+the `permission_prompt` matcher so only permission prompts paint the needs-you
+color (matcher-only discrimination — `flick` does not rely on the free-text
+message wording). Replace `flick` with an absolute path (e.g.
+`"$HOME"/go/bin/flick`) if the hook environment's `PATH` does not include the
+binary.
 
 ```json
 {
@@ -94,14 +153,6 @@ only permission prompts paint the needs-you color (matcher-only discrimination �
   }
 }
 ```
-
-The hook runs in Claude Code's environment, whose `PATH` may not include
-`$(go env GOPATH)/bin`. If the hook does nothing, use an absolute path in the
-`command` (your `$(go env GOPATH)/bin/flick`, e.g. `"$HOME"/go/bin/flick hook`
-when `GOPATH` is the default). To confirm the hook is firing, set `FLICK_DEBUG=1`
-where the hook process can see it — export it before launching Claude Code, or
-add an `env` block to `settings.json` — and watch the log (see
-[Environment variables](#environment-variables)).
 
 ## Configure Kitty
 
@@ -185,10 +236,15 @@ background overrides.
 ## Commands
 
 ```text
-flick hook      read a hook event on stdin and paint the current tab
-flick clear     reset the current tab color to the Kitty default
-flick version   print the flick version
+flick hook       read a hook event on stdin and paint the current tab
+flick clear      reset the current tab color to the Kitty default
+flick install    register flick's hooks in ~/.claude/settings.json
+flick uninstall  remove flick's hooks from ~/.claude/settings.json
+flick version    print the flick version
 ```
+
+`install` and `uninstall` accept an optional `--dry-run` flag that prints what
+would change and writes nothing.
 
 `flick clear` is your recovery hatch: if a tab is stuck on a color (for example
 a session was killed before `SessionEnd` fired), run `flick clear` in that tab to
