@@ -92,19 +92,19 @@ versioning (the `vX.Y.Z` tag flows into `flick version`).
 
 ### Task 1: settings.json hook model and pure merge/remove logic
 
-- [ ] add `internal/install/settings.go`: types mirroring the `settings.json`
+- [x] add `internal/install/settings.go`: types mirroring the `settings.json`
   hook shape, preserving unknown fields (decode into a structure that round-trips
   unrelated keys/hooks untouched).
-- [ ] implement a pure `merge(existing, binPath) -> updated` that adds the four
+- [x] implement a pure `merge(existing, binPath) -> updated` that adds the four
   hooks (`UserPromptSubmit`/`Stop`/`SessionEnd` no matcher; `Notification` with
   `permission_prompt`), each running `"<binPath> hook"`, idempotently (update an
   existing flick hook in place, never duplicate).
-- [ ] implement a pure `remove(existing) -> updated` that strips flick hooks and
+- [x] implement a pure `remove(existing) -> updated` that strips flick hooks and
   prunes now-empty event arrays, leaving other hooks/keys intact.
-- [ ] write table-driven tests: empty config, config with unrelated hooks,
+- [x] write table-driven tests: empty config, config with unrelated hooks,
   re-running merge is a no-op, partial/old flick path gets updated, remove is the
   inverse and preserves foreign hooks.
-- [ ] run `go test ./...` — must pass before Task 2.
+- [x] run `go test ./...` — must pass before Task 2.
 
 ### Task 2: install/uninstall file IO (backup, dry-run, fail-soft)
 
