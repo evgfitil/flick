@@ -56,6 +56,7 @@ func newTestDeps(env map[string]string, stdin string, p painter, painterErr erro
 			}
 			return p, nil
 		},
+		executable: func() (string, error) { return "/usr/local/bin/flick", nil },
 	}
 	return d, &out, &errBuf
 }
@@ -377,6 +378,10 @@ func TestRunDispatch(t *testing.T) {
 		{name: "hook rejects extra args", args: []string{"hook", "foo"}, wantCode: 2, wantErr: "takes no arguments"},
 		{name: "clear rejects extra args", args: []string{"clear", "foo"}, wantCode: 2, wantErr: "takes no arguments"},
 		{name: "version rejects extra args", args: []string{"version", "foo"}, wantCode: 2, wantErr: "takes no arguments"},
+		{name: "install rejects unknown flag", args: []string{"install", "--force"}, wantCode: 2, wantErr: "unexpected argument"},
+		{name: "uninstall rejects unknown flag", args: []string{"uninstall", "--force"}, wantCode: 2, wantErr: "unexpected argument"},
+		{name: "install rejects extra positional arg", args: []string{"install", "foo"}, wantCode: 2, wantErr: "unexpected argument"},
+		{name: "install rejects duplicate dry-run", args: []string{"install", "--dry-run", "--dry-run"}, wantCode: 2, wantErr: "unexpected argument"},
 	}
 
 	for _, tt := range tests {
@@ -396,6 +401,106 @@ func TestRunDispatch(t *testing.T) {
 				t.Errorf("stderr = %q, want substring %q", errBuf.String(), tt.wantErr)
 			}
 		})
+	}
+}
+
+// setupDeps wires deps for the install/uninstall subcommands: a fixed binary
+// path and a getenv that points HOME at the given dir.
+func setupDeps(home, binPath string) (deps, *bytes.Buffer, *bytes.Buffer) {
+	var out, errBuf bytes.Buffer
+	d := deps{
+		getenv:     envFunc(map[string]string{"HOME": home}),
+		stdin:      strings.NewReader(""),
+		stdout:     &out,
+		stderr:     &errBuf,
+		newPainter: func(func(string) string) (painter, error) { return &fakePainter{}, nil },
+		executable: func() (string, error) { return binPath, nil },
+	}
+	return d, &out, &errBuf
+}
+
+func TestRunInstallUninstall(t *testing.T) {
+	home := t.TempDir()
+	settings := filepath.Join(home, ".claude", "settings.json")
+	const binPath = "/opt/flick/flick"
+
+	// install writes the four hooks into a fresh settings.json.
+	d, _, errBuf := setupDeps(home, binPath)
+	if code := run([]string{"install"}, d); code != 0 {
+		t.Fatalf("install exit code = %d, want 0 (stderr=%q)", code, errBuf.String())
+	}
+	data, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatalf("read settings after install: %v", err)
+	}
+	for _, ev := range []string{"UserPromptSubmit", "Stop", "SessionEnd", "Notification"} {
+		if !strings.Contains(string(data), ev) {
+			t.Errorf("settings missing %q hook:\n%s", ev, data)
+		}
+	}
+	if !strings.Contains(string(data), binPath+" hook") {
+		t.Errorf("settings missing absolute hook command %q:\n%s", binPath+" hook", data)
+	}
+
+	// install is idempotent: re-running produces identical content.
+	d, _, _ = setupDeps(home, binPath)
+	if code := run([]string{"install"}, d); code != 0 {
+		t.Fatalf("second install exit code = %d, want 0", code)
+	}
+	again, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatalf("read settings after second install: %v", err)
+	}
+	if string(again) != string(data) {
+		t.Errorf("install not idempotent:\nfirst:\n%s\nsecond:\n%s", data, again)
+	}
+
+	// uninstall strips the flick hooks again.
+	d, _, errBuf = setupDeps(home, binPath)
+	if code := run([]string{"uninstall"}, d); code != 0 {
+		t.Fatalf("uninstall exit code = %d, want 0 (stderr=%q)", code, errBuf.String())
+	}
+	after, err := os.ReadFile(settings)
+	if err != nil {
+		t.Fatalf("read settings after uninstall: %v", err)
+	}
+	if strings.Contains(string(after), binPath) {
+		t.Errorf("uninstall left flick hook behind:\n%s", after)
+	}
+}
+
+func TestRunInstallDryRunWritesNothing(t *testing.T) {
+	home := t.TempDir()
+	settings := filepath.Join(home, ".claude", "settings.json")
+
+	d, out, _ := setupDeps(home, "/opt/flick/flick")
+	if code := run([]string{"install", "--dry-run"}, d); code != 0 {
+		t.Fatalf("install --dry-run exit code = %d, want 0", code)
+	}
+	if _, err := os.Stat(settings); !os.IsNotExist(err) {
+		t.Errorf("dry-run wrote settings.json (err=%v), want no file", err)
+	}
+	if !strings.Contains(out.String(), "dry-run") {
+		t.Errorf("dry-run output missing marker:\n%s", out.String())
+	}
+}
+
+func TestRunInstallExecutableErrorExits1(t *testing.T) {
+	var out, errBuf bytes.Buffer
+	d := deps{
+		getenv:     envFunc(map[string]string{"HOME": t.TempDir()}),
+		stdin:      strings.NewReader(""),
+		stdout:     &out,
+		stderr:     &errBuf,
+		newPainter: func(func(string) string) (painter, error) { return &fakePainter{}, nil },
+		executable: func() (string, error) { return "", errors.New("no executable") },
+	}
+
+	if code := run([]string{"install"}, d); code != 1 {
+		t.Fatalf("install with executable error exit code = %d, want 1", code)
+	}
+	if !strings.Contains(errBuf.String(), "flick install:") {
+		t.Errorf("stderr missing failure note:\n%s", errBuf.String())
 	}
 }
 

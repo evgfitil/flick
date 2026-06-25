@@ -3,11 +3,14 @@
 //
 //	flick hook      read a hook event on stdin and paint the tab
 //	flick clear     reset the tab color to the Kitty default
+//	flick install   register flick's hooks in ~/.claude/settings.json
+//	flick uninstall remove flick's hooks from ~/.claude/settings.json
 //	flick version   print the flick version
 //
 // The hook and clear subcommands are fail-soft: on a guard failure or any
 // error they log (when diagnostics are enabled) and exit 0, so flick never
-// disrupts a Claude Code session.
+// disrupts a Claude Code session. The install and uninstall subcommands are
+// user-invoked setup commands and may exit non-zero on a real failure.
 package main
 
 import (
@@ -20,6 +23,7 @@ import (
 	"github.com/evgfitil/flick/internal/env"
 	"github.com/evgfitil/flick/internal/event"
 	"github.com/evgfitil/flick/internal/flog"
+	"github.com/evgfitil/flick/internal/install"
 	"github.com/evgfitil/flick/internal/kitty"
 	"github.com/evgfitil/flick/internal/state"
 )
@@ -74,6 +78,9 @@ type deps struct {
 	// newPainter resolves and constructs the Kitty transport. It returns an
 	// error when kitten cannot be located so callers can fail soft.
 	newPainter func(getenv func(string) string) (painter, error)
+	// executable resolves flick's absolute path; install writes it into the hook
+	// commands so they work regardless of the hook environment's PATH.
+	executable func() (string, error)
 }
 
 func main() {
@@ -83,6 +90,7 @@ func main() {
 		stdout:     os.Stdout,
 		stderr:     os.Stderr,
 		newPainter: defaultPainter,
+		executable: os.Executable,
 	}
 	os.Exit(run(os.Args[1:], d))
 }
@@ -106,10 +114,11 @@ func run(args []string, d deps) int {
 		return 2
 	}
 
-	// All subcommands are nullary; reject extra arguments at the dispatch layer
-	// (exit 2) rather than silently accepting them, mirroring the unknown
-	// subcommand path. This is CLI-misuse validation, distinct from the
-	// always-exit-0 fail-soft contract that governs runtime operation failures.
+	// hook/clear/version are strictly nullary; install/uninstall accept a single
+	// optional --dry-run flag. Reject anything else at the dispatch layer (exit 2)
+	// rather than silently accepting it, mirroring the unknown subcommand path.
+	// This is CLI-misuse validation, distinct from the always-exit-0 fail-soft
+	// contract that governs runtime operation failures.
 	switch args[0] {
 	case "hook", "clear", "version":
 		if len(args) > 1 {
@@ -126,6 +135,8 @@ func run(args []string, d deps) int {
 	case "clear":
 		runClear(d)
 		return 0
+	case "install", "uninstall":
+		return runSetup(args[0], args[1:], d)
 	case "version":
 		_, _ = fmt.Fprintln(d.stdout, buildVersion())
 		return 0
@@ -134,6 +145,42 @@ func run(args []string, d deps) int {
 		usage(d.stderr)
 		return 2
 	}
+}
+
+// runSetup parses the optional --dry-run flag and runs install or uninstall,
+// returning the process exit code. Unknown flags or extra arguments are CLI
+// misuse and exit 2; a real install/uninstall failure exits 1.
+func runSetup(action string, rest []string, d deps) int {
+	dryRun := false
+	for _, a := range rest {
+		if a == "--dry-run" && !dryRun {
+			dryRun = true
+			continue
+		}
+		_, _ = fmt.Fprintf(d.stderr, "flick: %s: unexpected argument %q\n", action, a)
+		usage(d.stderr)
+		return 2
+	}
+
+	o := install.Options{
+		Getenv:     d.getenv,
+		Executable: d.executable,
+		Stdout:     d.stdout,
+		Stderr:     d.stderr,
+		DryRun:     dryRun,
+	}
+
+	var err error
+	if action == "install" {
+		err = install.Install(o)
+	} else {
+		err = install.Uninstall(o)
+	}
+	if err != nil {
+		_, _ = fmt.Fprintf(d.stderr, "flick %s: %v\n", action, err)
+		return 1
+	}
+	return 0
 }
 
 // runHook reads a hook event from stdin, maps it to a tab state, and paints the
@@ -209,5 +256,6 @@ func runClear(d deps) {
 
 // usage prints the subcommand summary to w.
 func usage(w io.Writer) {
-	_, _ = fmt.Fprintln(w, "usage: flick <hook|clear|version>")
+	_, _ = fmt.Fprintln(w, "usage: flick <hook|clear|install|uninstall|version>")
+	_, _ = fmt.Fprintln(w, "       install/uninstall accept an optional --dry-run flag")
 }

@@ -135,17 +135,17 @@ versioning (the `vX.Y.Z` tag flows into `flick version`).
 
 ### Task 4: wire install/uninstall into the dispatcher
 
-- [ ] in `cmd/flick/main.go`, add `install` and `uninstall` cases calling the new
+- [x] in `cmd/flick/main.go`, add `install` and `uninstall` cases calling the new
   package, threading `deps` (add an `executable` field defaulting to
   `os.Executable`).
-- [ ] adjust arg validation so `install`/`uninstall` accept an optional
+- [x] adjust arg validation so `install`/`uninstall` accept an optional
   `--dry-run` flag while `hook`/`clear`/`version` stay strictly nullary; reject
   unknown flags/args (exit 2).
-- [ ] update `usage` text to list the new subcommands.
-- [ ] extend `cmd/flick/main_test.go`: `install`/`uninstall` happy path against a
+- [x] update `usage` text to list the new subcommands.
+- [x] extend `cmd/flick/main_test.go`: `install`/`uninstall` happy path against a
   temp `HOME` (assert exit code and that hooks were written), `--dry-run` writes
   nothing, unknown flag exits 2.
-- [ ] run `go test ./...` — must pass before Task 5.
+- [x] run `go test ./...` — must pass before Task 5.
 
 ### Task 5: LICENSE (MIT)
 
