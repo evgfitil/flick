@@ -1,72 +1,73 @@
 package state
 
-// Default tab colors. Working is blue, NeedsYou is amber, Done is green.
-const (
-	defaultWorking  = "#2563eb"
-	defaultNeedsYou = "#f59e0b"
-	defaultDone     = "#22c55e"
-)
-
 // resetColor is the Kitty sentinel that reverts a tab color to the theme
 // default.
 const resetColor = "NONE"
 
-// Palette holds the resolved color for each paintable state.
+// StateColors is the resolved color model for one paintable state: an accent
+// (tab title, mapped to active_fg and inactive_fg) and the active/inactive tab
+// backgrounds.
+type StateColors struct {
+	Accent     string
+	ActiveBg   string
+	InactiveBg string
+}
+
+// Palette holds the resolved StateColors for each paintable state.
 type Palette struct {
-	Working  string
-	NeedsYou string
-	Done     string
+	Working  StateColors
+	NeedsYou StateColors
+	Done     StateColors
 }
 
-// DefaultPalette returns the built-in palette.
+// DefaultPalette returns the built-in default palette: the Signal theme, light
+// variant (ADR 0002).
 func DefaultPalette() Palette {
-	return Palette{
-		Working:  defaultWorking,
-		NeedsYou: defaultNeedsYou,
-		Done:     defaultDone,
-	}
+	t, _ := ThemeByName(defaultThemeName)
+	return t.Variant(defaultAppearanceName)
 }
 
-// LoadPalette builds a palette from the FLICK_COLOR_WORKING,
-// FLICK_COLOR_NEEDS_YOU, and FLICK_COLOR_DONE environment variables, read via
-// getenv. A missing or invalid override falls back to the default for that
-// state.
-func LoadPalette(getenv func(string) string) Palette {
-	p := DefaultPalette()
-	p.Working = override(getenv("FLICK_COLOR_WORKING"), p.Working)
-	p.NeedsYou = override(getenv("FLICK_COLOR_NEEDS_YOU"), p.NeedsYou)
-	p.Done = override(getenv("FLICK_COLOR_DONE"), p.Done)
-	return p
-}
-
-// override returns value when it is a valid color, otherwise fallback.
-func override(value, fallback string) string {
+// overrideBg returns sc with both backgrounds set to value when value is a valid
+// color, otherwise sc unchanged. The accent is always preserved.
+func overrideBg(sc StateColors, value string) StateColors {
 	if isValidColor(value) {
-		return value
+		sc.ActiveBg = value
+		sc.InactiveBg = value
 	}
-	return fallback
+	return sc
 }
 
 // Colors returns the Kitty color key→value map for a state and whether flick
-// should issue a paint call. Working, NeedsYou, and Done paint inactive_bg
-// (primary, seen from another tab) and active_bg. Clear reverts both keys to
-// NONE. Ignore returns nil and false.
+// should issue a paint call. Working, NeedsYou, and Done paint four keys: the
+// accent on active_fg and inactive_fg, and the per-state active_bg and
+// inactive_bg. Clear reverts all four keys to NONE. Ignore returns nil and
+// false.
 func (p Palette) Colors(s State) (map[string]string, bool) {
-	var c string
+	var sc StateColors
 	switch s {
 	case Working:
-		c = p.Working
+		sc = p.Working
 	case NeedsYou:
-		c = p.NeedsYou
+		sc = p.NeedsYou
 	case Done:
-		c = p.Done
+		sc = p.Done
 	case Clear:
-		c = resetColor
+		return map[string]string{
+			"active_fg":   resetColor,
+			"inactive_fg": resetColor,
+			"active_bg":   resetColor,
+			"inactive_bg": resetColor,
+		}, true
 	default:
 		return nil, false
 	}
 
-	return map[string]string{"inactive_bg": c, "active_bg": c}, true
+	return map[string]string{
+		"active_fg":   sc.Accent,
+		"inactive_fg": sc.Accent,
+		"active_bg":   sc.ActiveBg,
+		"inactive_bg": sc.InactiveBg,
+	}, true
 }
 
 // isValidColor reports whether s is a color flick will pass to Kitty: either a

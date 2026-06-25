@@ -1,57 +1,18 @@
 package state
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 func TestDefaultPalette(t *testing.T) {
-	p := DefaultPalette()
-	if p.Working != defaultWorking || p.NeedsYou != defaultNeedsYou || p.Done != defaultDone {
-		t.Errorf("DefaultPalette() = %+v, want built-in defaults", p)
+	sig, ok := ThemeByName(defaultThemeName)
+	if !ok {
+		t.Fatalf("default theme %q not registered", defaultThemeName)
 	}
-}
-
-func TestLoadPalette(t *testing.T) {
-	tests := []struct {
-		name string
-		env  map[string]string
-		want Palette
-	}{
-		{
-			name: "no overrides -> defaults",
-			env:  map[string]string{},
-			want: Palette{Working: defaultWorking, NeedsYou: defaultNeedsYou, Done: defaultDone},
-		},
-		{
-			name: "all valid hex overrides",
-			env: map[string]string{
-				"FLICK_COLOR_WORKING":   "#111111",
-				"FLICK_COLOR_NEEDS_YOU": "#222",
-				"FLICK_COLOR_DONE":      "#33445566",
-			},
-			want: Palette{Working: "#111111", NeedsYou: "#222", Done: "#33445566"},
-		},
-		{
-			name: "valid color name override",
-			env:  map[string]string{"FLICK_COLOR_WORKING": "purple"},
-			want: Palette{Working: "purple", NeedsYou: defaultNeedsYou, Done: defaultDone},
-		},
-		{
-			name: "invalid overrides fall back to defaults",
-			env: map[string]string{
-				"FLICK_COLOR_WORKING":   "#xyz",
-				"FLICK_COLOR_NEEDS_YOU": "not a color",
-				"FLICK_COLOR_DONE":      "12345",
-			},
-			want: Palette{Working: defaultWorking, NeedsYou: defaultNeedsYou, Done: defaultDone},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			getenv := func(key string) string { return tt.env[key] }
-			if got := LoadPalette(getenv); got != tt.want {
-				t.Errorf("LoadPalette() = %+v, want %+v", got, tt.want)
-			}
-		})
+	want := sig.Variant(defaultAppearanceName)
+	if p := DefaultPalette(); p != want {
+		t.Errorf("DefaultPalette() = %+v, want %+v (Signal/light)", p, want)
 	}
 }
 
@@ -62,12 +23,36 @@ func TestPaletteColors(t *testing.T) {
 		name      string
 		state     State
 		wantPaint bool
-		wantBg    string
+		want      map[string]string
 	}{
-		{name: "Working paints blue", state: Working, wantPaint: true, wantBg: defaultWorking},
-		{name: "NeedsYou paints amber", state: NeedsYou, wantPaint: true, wantBg: defaultNeedsYou},
-		{name: "Done paints green", state: Done, wantPaint: true, wantBg: defaultDone},
-		{name: "Clear resets to NONE", state: Clear, wantPaint: true, wantBg: resetColor},
+		{
+			name: "Working paints four keys", state: Working, wantPaint: true,
+			want: map[string]string{
+				"active_fg": p.Working.Accent, "inactive_fg": p.Working.Accent,
+				"active_bg": p.Working.ActiveBg, "inactive_bg": p.Working.InactiveBg,
+			},
+		},
+		{
+			name: "NeedsYou paints four keys", state: NeedsYou, wantPaint: true,
+			want: map[string]string{
+				"active_fg": p.NeedsYou.Accent, "inactive_fg": p.NeedsYou.Accent,
+				"active_bg": p.NeedsYou.ActiveBg, "inactive_bg": p.NeedsYou.InactiveBg,
+			},
+		},
+		{
+			name: "Done paints four keys", state: Done, wantPaint: true,
+			want: map[string]string{
+				"active_fg": p.Done.Accent, "inactive_fg": p.Done.Accent,
+				"active_bg": p.Done.ActiveBg, "inactive_bg": p.Done.InactiveBg,
+			},
+		},
+		{
+			name: "Clear resets four keys to NONE", state: Clear, wantPaint: true,
+			want: map[string]string{
+				"active_fg": resetColor, "inactive_fg": resetColor,
+				"active_bg": resetColor, "inactive_bg": resetColor,
+			},
+		},
 		{name: "Ignore does not paint", state: Ignore, wantPaint: false},
 	}
 
@@ -83,8 +68,8 @@ func TestPaletteColors(t *testing.T) {
 				}
 				return
 			}
-			if colors["inactive_bg"] != tt.wantBg || colors["active_bg"] != tt.wantBg {
-				t.Errorf("Colors(%v) = %v, want both keys = %q", tt.state, colors, tt.wantBg)
+			if !reflect.DeepEqual(colors, tt.want) {
+				t.Errorf("Colors(%v) = %v, want %v", tt.state, colors, tt.want)
 			}
 		})
 	}

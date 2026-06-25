@@ -88,12 +88,14 @@ func (c *Client) SetTabColor(colors map[string]string) error {
 	return nil
 }
 
-// Reset reverts the current tab's inactive_bg and active_bg to the theme default
-// using the Kitty NONE sentinel.
+// Reset reverts the current tab's four tab-color keys (active_fg, inactive_fg,
+// active_bg, inactive_bg) to the theme default using the Kitty NONE sentinel.
 func (c *Client) Reset() error {
 	return c.SetTabColor(map[string]string{
-		"inactive_bg": "NONE",
+		"active_fg":   "NONE",
+		"inactive_fg": "NONE",
 		"active_bg":   "NONE",
+		"inactive_bg": "NONE",
 	})
 }
 

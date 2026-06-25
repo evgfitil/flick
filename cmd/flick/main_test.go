@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -59,35 +61,42 @@ func newTestDeps(env map[string]string, stdin string, p painter, painterErr erro
 }
 
 func TestRunHookStateToPaint(t *testing.T) {
+	// Default theme is Signal/light (ADR 0002); each state paints a distinct
+	// active_bg and inactive_bg.
 	tests := []struct {
-		name      string
-		event     string
-		wantPaint bool
-		wantColor string // inactive_bg value when a paint is expected
+		name           string
+		event          string
+		wantPaint      bool
+		wantActiveBg   string
+		wantInactiveBg string
 	}{
 		{
-			name:      "UserPromptSubmit paints working blue",
-			event:     `{"hook_event_name":"UserPromptSubmit"}`,
-			wantPaint: true,
-			wantColor: "#2563eb",
+			name:           "UserPromptSubmit paints working (signal/light)",
+			event:          `{"hook_event_name":"UserPromptSubmit"}`,
+			wantPaint:      true,
+			wantActiveBg:   "#b9cbd8",
+			wantInactiveBg: "#cbd4d8",
 		},
 		{
-			name:      "permission Notification paints needs-you amber",
-			event:     `{"hook_event_name":"Notification","message":"Claude needs your permission"}`,
-			wantPaint: true,
-			wantColor: "#f59e0b",
+			name:           "permission Notification paints needs-you (signal/light)",
+			event:          `{"hook_event_name":"Notification","message":"Claude needs your permission"}`,
+			wantPaint:      true,
+			wantActiveBg:   "#ddcfb3",
+			wantInactiveBg: "#dcd5c5",
 		},
 		{
-			name:      "Stop paints sticky-done green",
-			event:     `{"hook_event_name":"Stop"}`,
-			wantPaint: true,
-			wantColor: "#22c55e",
+			name:           "Stop paints sticky-done (signal/light)",
+			event:          `{"hook_event_name":"Stop"}`,
+			wantPaint:      true,
+			wantActiveBg:   "#cdc4d8",
+			wantInactiveBg: "#d4d0d8",
 		},
 		{
-			name:      "SessionEnd resets to NONE",
-			event:     `{"hook_event_name":"SessionEnd"}`,
-			wantPaint: true,
-			wantColor: "NONE",
+			name:           "SessionEnd resets to NONE",
+			event:          `{"hook_event_name":"SessionEnd"}`,
+			wantPaint:      true,
+			wantActiveBg:   "NONE",
+			wantInactiveBg: "NONE",
 		},
 		{
 			name:      "unknown event is a no-op",
@@ -95,12 +104,13 @@ func TestRunHookStateToPaint(t *testing.T) {
 			wantPaint: false,
 		},
 		{
-			// Matcher-only: any Notification that reaches flick paints needs-you
-			// amber, regardless of the free-text message wording.
-			name:      "Notification paints needs-you amber regardless of message",
-			event:     `{"hook_event_name":"Notification","message":"compacting transcript"}`,
-			wantPaint: true,
-			wantColor: "#f59e0b",
+			// Matcher-only: any Notification that reaches flick paints needs-you,
+			// regardless of the free-text message wording.
+			name:           "Notification paints needs-you regardless of message",
+			event:          `{"hook_event_name":"Notification","message":"compacting transcript"}`,
+			wantPaint:      true,
+			wantActiveBg:   "#ddcfb3",
+			wantInactiveBg: "#dcd5c5",
 		},
 	}
 
@@ -121,13 +131,144 @@ func TestRunHookStateToPaint(t *testing.T) {
 			if len(p.setColors) != 1 {
 				t.Fatalf("expected exactly one paint call, got %d", len(p.setColors))
 			}
-			if got := p.setColors[0]["inactive_bg"]; got != tt.wantColor {
-				t.Errorf("inactive_bg = %q, want %q", got, tt.wantColor)
+			if got := p.setColors[0]["inactive_bg"]; got != tt.wantInactiveBg {
+				t.Errorf("inactive_bg = %q, want %q", got, tt.wantInactiveBg)
 			}
-			if got := p.setColors[0]["active_bg"]; got != tt.wantColor {
-				t.Errorf("active_bg = %q, want %q", got, tt.wantColor)
+			if got := p.setColors[0]["active_bg"]; got != tt.wantActiveBg {
+				t.Errorf("active_bg = %q, want %q", got, tt.wantActiveBg)
 			}
 		})
+	}
+}
+
+func TestRunHookPaintsFourKeys(t *testing.T) {
+	// A paint emits all four Kitty keys: the accent on active_fg/inactive_fg and
+	// the per-state backgrounds on active_bg/inactive_bg (Signal/light working).
+	p := &fakePainter{}
+	d, _, _ := newTestDeps(paintableEnv(), `{"hook_event_name":"UserPromptSubmit"}`, p, nil)
+
+	runHook(d)
+
+	if len(p.setColors) != 1 {
+		t.Fatalf("expected exactly one paint call, got %d", len(p.setColors))
+	}
+	got := p.setColors[0]
+	want := map[string]string{
+		"active_fg":   "#3f8fd6",
+		"inactive_fg": "#3f8fd6",
+		"active_bg":   "#b9cbd8",
+		"inactive_bg": "#cbd4d8",
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("key %q = %q, want %q", k, got[k], v)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("paint emitted %d keys, want %d (%v)", len(got), len(want), got)
+	}
+}
+
+func TestRunHookThemeResolution(t *testing.T) {
+	// Config and env shortcuts select the theme/appearance the orchestrator paints.
+	tests := []struct {
+		name           string
+		env            map[string]string
+		configYAML     string // when set, written to a temp file referenced by FLICK_CONFIG
+		wantActiveBg   string
+		wantInactiveBg string
+	}{
+		{
+			name:           "FLICK_THEME selects terra/light working",
+			env:            map[string]string{"FLICK_THEME": "terra"},
+			wantActiveBg:   "#bdcec7",
+			wantInactiveBg: "#ccd5cf",
+		},
+		{
+			name:           "FLICK_APPEARANCE selects signal/dark working",
+			env:            map[string]string{"FLICK_APPEARANCE": "dark"},
+			wantActiveBg:   "#354454",
+			wantInactiveBg: "#303a45",
+		},
+		{
+			name:           "config file selects glacier/dark working",
+			configYAML:     "theme: glacier\nappearance: dark\n",
+			wantActiveBg:   "#324a50",
+			wantInactiveBg: "#2f3e43",
+		},
+		{
+			name:           "FLICK_THEME overrides config file",
+			env:            map[string]string{"FLICK_THEME": "terra"},
+			configYAML:     "theme: glacier\n",
+			wantActiveBg:   "#bdcec7",
+			wantInactiveBg: "#ccd5cf",
+		},
+		{
+			name:           "unknown theme falls back to signal/light",
+			env:            map[string]string{"FLICK_THEME": "bogus"},
+			wantActiveBg:   "#b9cbd8",
+			wantInactiveBg: "#cbd4d8",
+		},
+		{
+			name:           "unknown appearance falls back to light",
+			env:            map[string]string{"FLICK_APPEARANCE": "sepia"},
+			wantActiveBg:   "#b9cbd8",
+			wantInactiveBg: "#cbd4d8",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := paintableEnv()
+			for k, v := range tt.env {
+				env[k] = v
+			}
+			if tt.configYAML != "" {
+				path := filepath.Join(t.TempDir(), "config.yaml")
+				if err := os.WriteFile(path, []byte(tt.configYAML), 0o600); err != nil {
+					t.Fatalf("write temp config: %v", err)
+				}
+				env["FLICK_CONFIG"] = path
+			}
+
+			p := &fakePainter{}
+			d, _, _ := newTestDeps(env, `{"hook_event_name":"UserPromptSubmit"}`, p, nil)
+
+			runHook(d)
+
+			if len(p.setColors) != 1 {
+				t.Fatalf("expected exactly one paint call, got %d", len(p.setColors))
+			}
+			if got := p.setColors[0]["active_bg"]; got != tt.wantActiveBg {
+				t.Errorf("active_bg = %q, want %q", got, tt.wantActiveBg)
+			}
+			if got := p.setColors[0]["inactive_bg"]; got != tt.wantInactiveBg {
+				t.Errorf("inactive_bg = %q, want %q", got, tt.wantInactiveBg)
+			}
+		})
+	}
+}
+
+func TestRunHookMalformedConfigPaintsDefaults(t *testing.T) {
+	// A malformed config file makes config.Load return an error; runHook must
+	// swallow it (fail-soft) and paint the default Signal/light working palette.
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("theme: [terra\n  bad"), 0o600); err != nil {
+		t.Fatalf("write temp config: %v", err)
+	}
+	env := paintableEnv()
+	env["FLICK_CONFIG"] = path
+
+	p := &fakePainter{}
+	d, _, _ := newTestDeps(env, `{"hook_event_name":"UserPromptSubmit"}`, p, nil)
+
+	runHook(d)
+
+	if len(p.setColors) != 1 {
+		t.Fatalf("expected exactly one paint call, got %d", len(p.setColors))
+	}
+	if got := p.setColors[0]["active_bg"]; got != "#b9cbd8" {
+		t.Errorf("active_bg = %q, want signal/light default #b9cbd8", got)
 	}
 }
 
@@ -228,7 +369,7 @@ func TestRunDispatch(t *testing.T) {
 		wantOut  string // substring expected on stdout
 		wantErr  string // substring expected on stderr
 	}{
-		{name: "version prints version", args: []string{"version"}, wantCode: 0, wantOut: version},
+		{name: "version prints version", args: []string{"version"}, wantCode: 0, wantOut: buildVersion()},
 		{name: "hook returns 0", args: []string{"hook"}, wantCode: 0},
 		{name: "clear returns 0", args: []string{"clear"}, wantCode: 0},
 		{name: "no subcommand prints usage", args: nil, wantCode: 2, wantErr: "usage:"},

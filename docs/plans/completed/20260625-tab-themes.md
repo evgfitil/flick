@@ -88,93 +88,93 @@ reset path, and a new config layer wired in at `cmd/flick`.
 
 ### Task 1: Richer per-state color model and four-key reset
 
-- [ ] add `StateColors{Accent, ActiveBg, InactiveBg string}` in
+- [x] add `StateColors{Accent, ActiveBg, InactiveBg string}` in
   `internal/state/palette.go` and change `Palette` to hold a `StateColors` for
   `Working` / `NeedsYou` / `Done`.
-- [ ] rewrite `Colors(s)` to emit four Kitty keys — `active_fg=acc`,
+- [x] rewrite `Colors(s)` to emit four Kitty keys — `active_fg=acc`,
   `inactive_fg=acc`, `active_bg=a_bg`, `inactive_bg=i_bg`; `Clear` returns all
   four set to `NONE`; `Ignore` still returns `nil,false`.
-- [ ] keep `DefaultPalette()` compiling with a temporary inline palette (will be
+- [x] keep `DefaultPalette()` compiling with a temporary inline palette (will be
   repointed to Signal/light in Task 2); preserve `isValidColor`.
-- [ ] extend `internal/kitty/kitty.go` `Reset()` to reset all four keys
+- [x] extend `internal/kitty/kitty.go` `Reset()` to reset all four keys
   (`active_fg`, `inactive_fg`, `active_bg`, `inactive_bg`) to `NONE`.
-- [ ] update `internal/state/palette_test.go` to assert the four keys per state
+- [x] update `internal/state/palette_test.go` to assert the four keys per state
   and four `NONE` keys for `Clear` (success + `Ignore` no-paint case).
-- [ ] update `internal/kitty/kitty_test.go` `Reset` argv expectation to four
+- [x] update `internal/kitty/kitty_test.go` `Reset` argv expectation to four
   sorted keys.
-- [ ] run `go test ./...` — must pass before Task 2.
+- [x] run `go test ./...` — must pass before Task 2.
 
 ### Task 2: Built-in themes registry and palette resolution
 
-- [ ] add `internal/state/themes.go` with a `Theme{Name string; Light, Dark
+- [x] add `internal/state/themes.go` with a `Theme{Name string; Light, Dark
   Palette}` and a registry for `signal` / `terra` / `glacier` using the verified
   hex values from ADR 0002 (slot order working / needs-you / done).
-- [ ] add lookup helpers: `ThemeByName(name) (Theme, bool)`,
+- [x] add lookup helpers: `ThemeByName(name) (Theme, bool)`,
   `(Theme).Variant(appearance string) Palette`, and validation predicates
   (`ValidTheme`, `ValidAppearance`) for the caller to log unknown values.
-- [ ] repoint `DefaultPalette()` to Signal/light (the new built-in default per
+- [x] repoint `DefaultPalette()` to Signal/light (the new built-in default per
   ADR 0002).
-- [ ] add `ResolvePalette(getenv func(string) string, theme, appearance string)
+- [x] add `ResolvePalette(getenv func(string) string, theme, appearance string)
   Palette`: resolve theme+variant (fall back to Signal/light on unknown), then
   apply the `FLICK_COLOR_WORKING/NEEDS_YOU/DONE` escape hatch overriding each
   state's `ActiveBg` and `InactiveBg` with the single given color (accent kept).
-- [ ] write `internal/state/themes_test.go`: every theme/variant exposes the
+- [x] write `internal/state/themes_test.go`: every theme/variant exposes the
   exact ADR hex; `ResolvePalette` returns the right variant; unknown
   theme/appearance falls back to Signal/light; `FLICK_COLOR_*` overrides bg only.
-- [ ] run `go test ./...` — must pass before Task 3.
+- [x] run `go test ./...` — must pass before Task 3.
 
 ### Task 3: YAML config package
 
-- [ ] add the dependency: `go get gopkg.in/yaml.v3` (updates `go.mod`/`go.sum`).
-- [ ] add `internal/config/config.go` with `Config{Theme, Appearance string}`
+- [x] add the dependency: `go get gopkg.in/yaml.v3` (updates `go.mod`/`go.sum`).
+- [x] add `internal/config/config.go` with `Config{Theme, Appearance string}`
   and `Load(getenv func(string) string) (Config, error)`: start from defaults
   (`theme=signal`, `appearance=light`), overlay the YAML file, then overlay the
   `FLICK_THEME` / `FLICK_APPEARANCE` env shortcuts (env wins).
-- [ ] implement path resolution (first existing wins): `$FLICK_CONFIG` →
+- [x] implement path resolution (first existing wins): `$FLICK_CONFIG` →
   `$XDG_CONFIG_HOME/flick/config.yaml` → `$HOME/.config/flick/config.yaml`;
   missing file is not an error (returns defaults).
-- [ ] make it fail-soft: a malformed file returns the default-filled `Config`
+- [x] make it fail-soft: a malformed file returns the default-filled `Config`
   plus a non-nil error for the caller to log; never panic.
-- [ ] write `internal/config/config_test.go`: temp YAML via `FLICK_CONFIG`;
+- [x] write `internal/config/config_test.go`: temp YAML via `FLICK_CONFIG`;
   XDG/HOME path resolution; missing file → defaults; malformed YAML → defaults +
   error; `FLICK_THEME`/`FLICK_APPEARANCE` precedence over file.
-- [ ] run `go test ./...` — must pass before Task 4.
+- [x] run `go test ./...` — must pass before Task 4.
 
 ### Task 4: Wire config and themes into the orchestrator
 
-- [ ] in `cmd/flick/main.go` `runHook`, replace
+- [x] in `cmd/flick/main.go` `runHook`, replace
   `state.LoadPalette(d.getenv)` with: `cfg, err := config.Load(d.getenv)`
   (log `err` via `flog` when set), then
   `state.ResolvePalette(d.getenv, cfg.Theme, cfg.Appearance).Colors(s)`.
-- [ ] log unknown theme/appearance via `flog` using the `ValidTheme` /
+- [x] log unknown theme/appearance via `flog` using the `ValidTheme` /
   `ValidAppearance` predicates before falling back.
-- [ ] confirm `runClear` needs no change beyond Task 1's four-key `Reset()`.
-- [ ] remove the now-unused `state.LoadPalette` (or keep only if still
+- [x] confirm `runClear` needs no change beyond Task 1's four-key `Reset()`.
+- [x] remove the now-unused `state.LoadPalette` (or keep only if still
   referenced; prefer deletion to avoid two color paths) and adjust callers.
-- [ ] update `cmd/flick/main_test.go`: assert the resolved theme colors
+- [x] update `cmd/flick/main_test.go`: assert the resolved theme colors
   (default Signal/light) across events, the four keys, config-file selection of a
   theme, and `FLICK_THEME` override; keep the fail-soft assertions.
-- [ ] run `go test ./...` — must pass before Task 5.
+- [x] run `go test ./...` — must pass before Task 5.
 
 ### Task 5: Verify acceptance criteria
 
-- [ ] verify all Overview requirements: three themes, light/dark, YAML config,
+- [x] verify all Overview requirements: three themes, light/dark, YAML config,
   four-key paint, four-key clear, `FLICK_COLOR_*` still works, fail-soft intact.
-- [ ] verify edge cases: missing/malformed config, unknown theme/appearance,
+- [x] verify edge cases: missing/malformed config, unknown theme/appearance,
   `Ignore` events, non-Kitty environment (`CanPaint` false → no-op).
-- [ ] run full suite `go test ./... -cover`; verify coverage is at least at the
+- [x] run full suite `go test ./... -cover`; verify coverage is at least at the
   pre-change level (project standard ~80%+).
-- [ ] run the pre-commit gate: `gofmt -l .`, `go vet ./...`,
+- [x] run the pre-commit gate: `gofmt -l .`, `go vet ./...`,
   `golangci-lint run` — all clean.
 
 ### Task 6: Documentation
 
-- [ ] update the project `CLAUDE.md` (layout + Conventions) to mention
+- [x] update the project `CLAUDE.md` (layout + Conventions) to mention
   `internal/config`, the YAML config file, theme/appearance selection, and the
   `FLICK_COLOR_*` escape hatch; note the new `gopkg.in/yaml.v3` dependency.
-- [ ] add a documented sample `config.yaml` snippet (in `CLAUDE.md` or the ADR)
+- [x] add a documented sample `config.yaml` snippet (in `CLAUDE.md` or the ADR)
   showing `theme` and `appearance`.
-- [ ] run `/mdlint` on any changed Markdown (excluding Obsidian vault notes).
+- [x] run `/mdlint` on any changed Markdown (excluding Obsidian vault notes).
 
 *Note: ralphex automatically moves completed plans to `docs/plans/completed/`.*
 
