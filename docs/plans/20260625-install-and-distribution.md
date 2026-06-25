@@ -124,14 +124,14 @@ versioning (the `vX.Y.Z` tag flows into `flick version`).
 
 ### Task 3: Kitty remote-control detection and snippet (print-only)
 
-- [ ] add a function that reports whether remote control looks live for the
+- [x] add a function that reports whether remote control looks live for the
   session (`KITTY_LISTEN_ON` present via injected `getenv`) and renders the
   `kitty.conf` snippet plus a short status line; it never edits `kitty.conf`.
-- [ ] call it from `Install` so the command prints the Kitty guidance after
+- [x] call it from `Install` so the command prints the Kitty guidance after
   wiring the hooks.
-- [ ] write tests: snippet content stable; status reflects presence/absence of
+- [x] write tests: snippet content stable; status reflects presence/absence of
   `KITTY_LISTEN_ON`.
-- [ ] run `go test ./...` — must pass before Task 4.
+- [x] run `go test ./...` — must pass before Task 4.
 
 ### Task 4: wire install/uninstall into the dispatcher
 

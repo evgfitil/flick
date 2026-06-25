@@ -41,6 +41,9 @@ func Install(o Options) error {
 	}); err != nil {
 		return err
 	}
+	// Print Kitty remote-control guidance after wiring the hooks; this never
+	// edits kitty.conf, it only tells the user what to configure.
+	printKittyGuidance(o.Stdout, o.Getenv)
 	return nil
 }
 
