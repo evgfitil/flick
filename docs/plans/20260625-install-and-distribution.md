@@ -199,13 +199,13 @@ versioning (the `vX.Y.Z` tag flows into `flick version`).
 
 ### Task 10: Verify acceptance criteria
 
-- [ ] verify all Overview requirements: brew + installer paths documented,
+- [x] verify all Overview requirements: brew + installer paths documented,
   `flick install`/`uninstall` work and are idempotent with backup + dry-run,
   kitty.conf is print-only, GoReleaser config and workflow present, MIT license.
-- [ ] verify edge cases: missing/empty/malformed `settings.json`, re-run
+- [x] verify edge cases: missing/empty/malformed `settings.json`, re-run
   idempotency, uninstall preserves foreign hooks, unknown flags exit 2.
-- [ ] run `go test ./... -cover`; coverage at least at the pre-change level.
-- [ ] run the gate: `gofmt -l .`, `go vet ./...`, `golangci-lint run`; plus
+- [x] run `go test ./... -cover`; coverage at least at the pre-change level.
+- [x] run the gate: `gofmt -l .`, `go vet ./...`, `golangci-lint run`; plus
   `goreleaser check` and `shellcheck install.sh` where available.
 
 ### Task 11: Documentation
