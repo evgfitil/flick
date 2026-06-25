@@ -179,12 +179,15 @@ versioning (the `vX.Y.Z` tag flows into `flick version`).
 
 ### Task 8: Linux installer script
 
-- [ ] add `install.sh`: detect OS/arch (map `uname` to the GoReleaser archive
+- [x] add `install.sh`: detect OS/arch (map `uname` to the GoReleaser archive
   names), resolve the latest release, download the archive and `checksums.txt`,
   verify the SHA-256, install `flick` to `${PREFIX:-$HOME/.local/bin}`, and warn
   if that dir is not on `PATH`. Fail loudly on any step.
-- [ ] validate with `shellcheck install.sh` (or `sh -n` if shellcheck is absent)
-  and a dry manual read-through of the download/verify path.
+- [x] validate with `shellcheck install.sh` (or `sh -n` if shellcheck is absent)
+  and a dry manual read-through of the download/verify path. Both `shellcheck`
+  (v installed locally) and `sh -n` pass; two SC2016 infos are intentional
+  literals (`$PATH` in the printed export hint and the `brew` backtick note) and
+  carry inline `disable` directives.
 
 ### Task 9: README updates
 
