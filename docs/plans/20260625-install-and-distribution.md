@@ -108,19 +108,19 @@ versioning (the `vX.Y.Z` tag flows into `flick version`).
 
 ### Task 2: install/uninstall file IO (backup, dry-run, fail-soft)
 
-- [ ] add `internal/install/install.go` with an injectable seam (`getenv`,
+- [x] add `internal/install/install.go` with an injectable seam (`getenv`,
   `executable func() (string, error)`, `stdout`/`stderr`) so the real `HOME` and
   binary are not touched in tests; resolve `~/.claude/settings.json` from `HOME`.
-- [ ] `Install`: read+parse settings (missing/empty → start from an empty
+- [x] `Install`: read+parse settings (missing/empty → start from an empty
   config), merge, write a timestamped backup (`settings.json.bak-<ts>`) then the
   updated file atomically; on malformed JSON, fail without writing.
-- [ ] `Uninstall`: same IO contract, applying `remove`.
-- [ ] add `dryRun` mode: print a human-readable diff/summary to stdout and write
+- [x] `Uninstall`: same IO contract, applying `remove`.
+- [x] add `dryRun` mode: print a human-readable diff/summary to stdout and write
   nothing.
-- [ ] write tests against a temp `HOME`: creates hooks, is idempotent, backs up
+- [x] write tests against a temp `HOME`: creates hooks, is idempotent, backs up
   before overwrite, dry-run writes nothing, malformed JSON errors and leaves the
   file untouched, uninstall restores the prior shape.
-- [ ] run `go test ./...` — must pass before Task 3.
+- [x] run `go test ./...` — must pass before Task 3.
 
 ### Task 3: Kitty remote-control detection and snippet (print-only)
 
