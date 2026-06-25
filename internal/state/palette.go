@@ -27,19 +27,6 @@ func DefaultPalette() Palette {
 	return t.Variant(defaultAppearanceName)
 }
 
-// LoadPalette builds a palette from the FLICK_COLOR_WORKING,
-// FLICK_COLOR_NEEDS_YOU, and FLICK_COLOR_DONE environment variables, read via
-// getenv. Each override replaces both backgrounds (ActiveBg and InactiveBg) for
-// its state while keeping the accent; a missing or invalid override leaves that
-// state at the default.
-func LoadPalette(getenv func(string) string) Palette {
-	p := DefaultPalette()
-	p.Working = overrideBg(p.Working, getenv("FLICK_COLOR_WORKING"))
-	p.NeedsYou = overrideBg(p.NeedsYou, getenv("FLICK_COLOR_NEEDS_YOU"))
-	p.Done = overrideBg(p.Done, getenv("FLICK_COLOR_DONE"))
-	return p
-}
-
 // overrideBg returns sc with both backgrounds set to value when value is a valid
 // color, otherwise sc unchanged. The accent is always preserved.
 func overrideBg(sc StateColors, value string) StateColors {

@@ -16,62 +16,6 @@ func TestDefaultPalette(t *testing.T) {
 	}
 }
 
-func TestLoadPalette(t *testing.T) {
-	def := DefaultPalette()
-
-	tests := []struct {
-		name string
-		env  map[string]string
-		want Palette
-	}{
-		{
-			name: "no overrides -> defaults",
-			env:  map[string]string{},
-			want: def,
-		},
-		{
-			name: "all valid bg overrides keep accent",
-			env: map[string]string{
-				"FLICK_COLOR_WORKING":   "#111111",
-				"FLICK_COLOR_NEEDS_YOU": "#222",
-				"FLICK_COLOR_DONE":      "#33445566",
-			},
-			want: Palette{
-				Working:  StateColors{Accent: def.Working.Accent, ActiveBg: "#111111", InactiveBg: "#111111"},
-				NeedsYou: StateColors{Accent: def.NeedsYou.Accent, ActiveBg: "#222", InactiveBg: "#222"},
-				Done:     StateColors{Accent: def.Done.Accent, ActiveBg: "#33445566", InactiveBg: "#33445566"},
-			},
-		},
-		{
-			name: "valid color name override",
-			env:  map[string]string{"FLICK_COLOR_WORKING": "purple"},
-			want: Palette{
-				Working:  StateColors{Accent: def.Working.Accent, ActiveBg: "purple", InactiveBg: "purple"},
-				NeedsYou: def.NeedsYou,
-				Done:     def.Done,
-			},
-		},
-		{
-			name: "invalid overrides fall back to defaults",
-			env: map[string]string{
-				"FLICK_COLOR_WORKING":   "#xyz",
-				"FLICK_COLOR_NEEDS_YOU": "not a color",
-				"FLICK_COLOR_DONE":      "12345",
-			},
-			want: def,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			getenv := func(key string) string { return tt.env[key] }
-			if got := LoadPalette(getenv); got != tt.want {
-				t.Errorf("LoadPalette() = %+v, want %+v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestPaletteColors(t *testing.T) {
 	p := DefaultPalette()
 

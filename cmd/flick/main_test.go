@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -134,6 +136,108 @@ func TestRunHookStateToPaint(t *testing.T) {
 			}
 			if got := p.setColors[0]["active_bg"]; got != tt.wantActiveBg {
 				t.Errorf("active_bg = %q, want %q", got, tt.wantActiveBg)
+			}
+		})
+	}
+}
+
+func TestRunHookPaintsFourKeys(t *testing.T) {
+	// A paint emits all four Kitty keys: the accent on active_fg/inactive_fg and
+	// the per-state backgrounds on active_bg/inactive_bg (Signal/light working).
+	p := &fakePainter{}
+	d, _, _ := newTestDeps(paintableEnv(), `{"hook_event_name":"UserPromptSubmit"}`, p, nil)
+
+	runHook(d)
+
+	if len(p.setColors) != 1 {
+		t.Fatalf("expected exactly one paint call, got %d", len(p.setColors))
+	}
+	got := p.setColors[0]
+	want := map[string]string{
+		"active_fg":   "#3f8fd6",
+		"inactive_fg": "#3f8fd6",
+		"active_bg":   "#b9cbd8",
+		"inactive_bg": "#cbd4d8",
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("key %q = %q, want %q", k, got[k], v)
+		}
+	}
+	if len(got) != len(want) {
+		t.Errorf("paint emitted %d keys, want %d (%v)", len(got), len(want), got)
+	}
+}
+
+func TestRunHookThemeResolution(t *testing.T) {
+	// Config and env shortcuts select the theme/appearance the orchestrator paints.
+	tests := []struct {
+		name           string
+		env            map[string]string
+		configYAML     string // when set, written to a temp file referenced by FLICK_CONFIG
+		wantActiveBg   string
+		wantInactiveBg string
+	}{
+		{
+			name:           "FLICK_THEME selects terra/light working",
+			env:            map[string]string{"FLICK_THEME": "terra"},
+			wantActiveBg:   "#bdcec7",
+			wantInactiveBg: "#ccd5cf",
+		},
+		{
+			name:           "FLICK_APPEARANCE selects signal/dark working",
+			env:            map[string]string{"FLICK_APPEARANCE": "dark"},
+			wantActiveBg:   "#354454",
+			wantInactiveBg: "#303a45",
+		},
+		{
+			name:           "config file selects glacier/dark working",
+			configYAML:     "theme: glacier\nappearance: dark\n",
+			wantActiveBg:   "#324a50",
+			wantInactiveBg: "#2f3e43",
+		},
+		{
+			name:           "FLICK_THEME overrides config file",
+			env:            map[string]string{"FLICK_THEME": "terra"},
+			configYAML:     "theme: glacier\n",
+			wantActiveBg:   "#bdcec7",
+			wantInactiveBg: "#ccd5cf",
+		},
+		{
+			name:           "unknown theme falls back to signal/light",
+			env:            map[string]string{"FLICK_THEME": "bogus"},
+			wantActiveBg:   "#b9cbd8",
+			wantInactiveBg: "#cbd4d8",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := paintableEnv()
+			for k, v := range tt.env {
+				env[k] = v
+			}
+			if tt.configYAML != "" {
+				path := filepath.Join(t.TempDir(), "config.yaml")
+				if err := os.WriteFile(path, []byte(tt.configYAML), 0o600); err != nil {
+					t.Fatalf("write temp config: %v", err)
+				}
+				env["FLICK_CONFIG"] = path
+			}
+
+			p := &fakePainter{}
+			d, _, _ := newTestDeps(env, `{"hook_event_name":"UserPromptSubmit"}`, p, nil)
+
+			runHook(d)
+
+			if len(p.setColors) != 1 {
+				t.Fatalf("expected exactly one paint call, got %d", len(p.setColors))
+			}
+			if got := p.setColors[0]["active_bg"]; got != tt.wantActiveBg {
+				t.Errorf("active_bg = %q, want %q", got, tt.wantActiveBg)
+			}
+			if got := p.setColors[0]["inactive_bg"]; got != tt.wantInactiveBg {
+				t.Errorf("inactive_bg = %q, want %q", got, tt.wantInactiveBg)
 			}
 		})
 	}

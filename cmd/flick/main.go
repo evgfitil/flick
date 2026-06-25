@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/evgfitil/flick/internal/config"
 	"github.com/evgfitil/flick/internal/env"
 	"github.com/evgfitil/flick/internal/event"
 	"github.com/evgfitil/flick/internal/flog"
@@ -124,7 +125,18 @@ func runHook(d deps) {
 		return
 	}
 
-	colors, ok := state.LoadPalette(d.getenv).Colors(s)
+	cfg, err := config.Load(d.getenv)
+	if err != nil {
+		log.Logf("hook: config load failed, using defaults: %v", err)
+	}
+	if !state.ValidTheme(cfg.Theme) {
+		log.Logf("hook: unknown theme %q, falling back to default", cfg.Theme)
+	}
+	if !state.ValidAppearance(cfg.Appearance) {
+		log.Logf("hook: unknown appearance %q, falling back to default", cfg.Appearance)
+	}
+
+	colors, ok := state.ResolvePalette(d.getenv, cfg.Theme, cfg.Appearance).Colors(s)
 	if !ok {
 		return
 	}

@@ -142,19 +142,19 @@ reset path, and a new config layer wired in at `cmd/flick`.
 
 ### Task 4: Wire config and themes into the orchestrator
 
-- [ ] in `cmd/flick/main.go` `runHook`, replace
+- [x] in `cmd/flick/main.go` `runHook`, replace
   `state.LoadPalette(d.getenv)` with: `cfg, err := config.Load(d.getenv)`
   (log `err` via `flog` when set), then
   `state.ResolvePalette(d.getenv, cfg.Theme, cfg.Appearance).Colors(s)`.
-- [ ] log unknown theme/appearance via `flog` using the `ValidTheme` /
+- [x] log unknown theme/appearance via `flog` using the `ValidTheme` /
   `ValidAppearance` predicates before falling back.
-- [ ] confirm `runClear` needs no change beyond Task 1's four-key `Reset()`.
-- [ ] remove the now-unused `state.LoadPalette` (or keep only if still
+- [x] confirm `runClear` needs no change beyond Task 1's four-key `Reset()`.
+- [x] remove the now-unused `state.LoadPalette` (or keep only if still
   referenced; prefer deletion to avoid two color paths) and adjust callers.
-- [ ] update `cmd/flick/main_test.go`: assert the resolved theme colors
+- [x] update `cmd/flick/main_test.go`: assert the resolved theme colors
   (default Signal/light) across events, the four keys, config-file selection of a
   theme, and `FLICK_THEME` override; keep the fail-soft assertions.
-- [ ] run `go test ./...` — must pass before Task 5.
+- [x] run `go test ./...` — must pass before Task 5.
 
 ### Task 5: Verify acceptance criteria
 
