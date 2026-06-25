@@ -209,6 +209,12 @@ func TestRunHookThemeResolution(t *testing.T) {
 			wantActiveBg:   "#b9cbd8",
 			wantInactiveBg: "#cbd4d8",
 		},
+		{
+			name:           "unknown appearance falls back to light",
+			env:            map[string]string{"FLICK_APPEARANCE": "sepia"},
+			wantActiveBg:   "#b9cbd8",
+			wantInactiveBg: "#cbd4d8",
+		},
 	}
 
 	for _, tt := range tests {
