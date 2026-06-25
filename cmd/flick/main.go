@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 
 	"github.com/evgfitil/flick/internal/config"
 	"github.com/evgfitil/flick/internal/env"
@@ -23,7 +24,40 @@ import (
 	"github.com/evgfitil/flick/internal/state"
 )
 
-const version = "0.1.0-mvp"
+// buildVersion reports the flick version. When installed from a tagged module
+// (go install ...@vX.Y.Z) it is the module version; for a local build it falls
+// back to a "dev" string enriched with the VCS revision (and "-dirty" when the
+// working tree had uncommitted changes).
+func buildVersion() string {
+	info, ok := debug.ReadBuildInfo()
+	if !ok {
+		return "dev"
+	}
+	if v := info.Main.Version; v != "" && v != "(devel)" {
+		return v
+	}
+
+	var revision string
+	var modified bool
+	for _, s := range info.Settings {
+		switch s.Key {
+		case "vcs.revision":
+			revision = s.Value
+		case "vcs.modified":
+			modified = s.Value == "true"
+		}
+	}
+	if revision == "" {
+		return "dev"
+	}
+	if len(revision) > 12 {
+		revision = revision[:12]
+	}
+	if modified {
+		revision += "-dirty"
+	}
+	return "dev+" + revision
+}
 
 type painter interface {
 	SetTabColor(colors map[string]string) error
@@ -93,7 +127,7 @@ func run(args []string, d deps) int {
 		runClear(d)
 		return 0
 	case "version":
-		_, _ = fmt.Fprintln(d.stdout, version)
+		_, _ = fmt.Fprintln(d.stdout, buildVersion())
 		return 0
 	default:
 		_, _ = fmt.Fprintf(d.stderr, "flick: unknown subcommand %q\n", args[0])

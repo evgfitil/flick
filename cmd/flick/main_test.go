@@ -369,7 +369,7 @@ func TestRunDispatch(t *testing.T) {
 		wantOut  string // substring expected on stdout
 		wantErr  string // substring expected on stderr
 	}{
-		{name: "version prints version", args: []string{"version"}, wantCode: 0, wantOut: version},
+		{name: "version prints version", args: []string{"version"}, wantCode: 0, wantOut: buildVersion()},
 		{name: "hook returns 0", args: []string{"hook"}, wantCode: 0},
 		{name: "clear returns 0", args: []string{"clear"}, wantCode: 0},
 		{name: "no subcommand prints usage", args: nil, wantCode: 2, wantErr: "usage:"},
