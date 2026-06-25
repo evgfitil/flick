@@ -210,10 +210,10 @@ versioning (the `vX.Y.Z` tag flows into `flick version`).
 
 ### Task 11: Documentation
 
-- [ ] update `CLAUDE.md`: add `internal/install` to the layout, the
+- [x] update `CLAUDE.md`: add `internal/install` to the layout, the
   `install`/`uninstall` subcommands, the release/packaging story, and a pointer to
   `docs/adr/0003-install-and-distribution.md`.
-- [ ] run `/mdlint` on changed Markdown (excluding Obsidian vault notes).
+- [x] run `/mdlint` on changed Markdown (excluding Obsidian vault notes).
 
 *Note: ralphex automatically moves completed plans to `docs/plans/completed/`.*
 
