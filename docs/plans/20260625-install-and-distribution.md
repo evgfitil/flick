@@ -149,9 +149,9 @@ versioning (the `vX.Y.Z` tag flows into `flick version`).
 
 ### Task 5: LICENSE (MIT)
 
-- [ ] add a `LICENSE` file with the MIT text and the correct copyright holder and
+- [x] add a `LICENSE` file with the MIT text and the correct copyright holder and
   year.
-- [ ] (no Go tests; this is a static file.)
+- [x] (no Go tests; this is a static file.)
 
 ### Task 6: GoReleaser configuration
 
