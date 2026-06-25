@@ -125,20 +125,20 @@ reset path, and a new config layer wired in at `cmd/flick`.
 
 ### Task 3: YAML config package
 
-- [ ] add the dependency: `go get gopkg.in/yaml.v3` (updates `go.mod`/`go.sum`).
-- [ ] add `internal/config/config.go` with `Config{Theme, Appearance string}`
+- [x] add the dependency: `go get gopkg.in/yaml.v3` (updates `go.mod`/`go.sum`).
+- [x] add `internal/config/config.go` with `Config{Theme, Appearance string}`
   and `Load(getenv func(string) string) (Config, error)`: start from defaults
   (`theme=signal`, `appearance=light`), overlay the YAML file, then overlay the
   `FLICK_THEME` / `FLICK_APPEARANCE` env shortcuts (env wins).
-- [ ] implement path resolution (first existing wins): `$FLICK_CONFIG` →
+- [x] implement path resolution (first existing wins): `$FLICK_CONFIG` →
   `$XDG_CONFIG_HOME/flick/config.yaml` → `$HOME/.config/flick/config.yaml`;
   missing file is not an error (returns defaults).
-- [ ] make it fail-soft: a malformed file returns the default-filled `Config`
+- [x] make it fail-soft: a malformed file returns the default-filled `Config`
   plus a non-nil error for the caller to log; never panic.
-- [ ] write `internal/config/config_test.go`: temp YAML via `FLICK_CONFIG`;
+- [x] write `internal/config/config_test.go`: temp YAML via `FLICK_CONFIG`;
   XDG/HOME path resolution; missing file → defaults; malformed YAML → defaults +
   error; `FLICK_THEME`/`FLICK_APPEARANCE` precedence over file.
-- [ ] run `go test ./...` — must pass before Task 4.
+- [x] run `go test ./...` — must pass before Task 4.
 
 ### Task 4: Wire config and themes into the orchestrator
 
