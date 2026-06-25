@@ -172,10 +172,10 @@ versioning (the `vX.Y.Z` tag flows into `flick version`).
 
 ### Task 7: release workflow
 
-- [ ] add `.github/workflows/release.yml` triggered on `v*` tags: checkout with
+- [x] add `.github/workflows/release.yml` triggered on `v*` tags: checkout with
   full history/tags, set up Go, run `goreleaser release --clean` with
   `GITHUB_TOKEN` and `HOMEBREW_TAP_GITHUB_TOKEN` from secrets.
-- [ ] verify the YAML parses and references the documented secret names.
+- [x] verify the YAML parses and references the documented secret names.
 
 ### Task 8: Linux installer script
 
