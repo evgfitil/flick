@@ -33,6 +33,10 @@ need uname
 need tar
 need mkdir
 need install
+need mktemp
+need sed
+need awk
+need head
 
 # A downloader: prefer curl, fall back to wget.
 if command -v curl >/dev/null 2>&1; then

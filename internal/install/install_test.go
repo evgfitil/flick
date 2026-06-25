@@ -172,6 +172,31 @@ func TestInstallDryRunWritesNothing(t *testing.T) {
 	if !strings.Contains(out.String(), "UserPromptSubmit") {
 		t.Errorf("dry-run output missing resulting settings: %q", out.String())
 	}
+	// Dry-run output is limited to the settings preview; Kitty guidance (live,
+	// environment-dependent) must not leak into it.
+	if strings.Contains(out.String(), "kitty.conf") {
+		t.Errorf("dry-run output should not include Kitty guidance: %q", out.String())
+	}
+}
+
+func TestUninstallMissingFileIsNoOp(t *testing.T) {
+	home := t.TempDir()
+	o, out, _ := testOptions(t, home)
+
+	if err := Uninstall(o); err != nil {
+		t.Fatalf("Uninstall on missing file: %v", err)
+	}
+
+	// Uninstalling against a missing file must not create a settings.json.
+	if _, err := os.Stat(settingsFile(home)); !os.IsNotExist(err) {
+		t.Errorf("uninstall created settings file from nothing: err=%v", err)
+	}
+	if n := backupCount(t, home); n != 0 {
+		t.Errorf("uninstall on missing file wrote %d backups, want 0", n)
+	}
+	if !strings.Contains(out.String(), "nothing to remove") {
+		t.Errorf("uninstall missing-file output missing note: %q", out.String())
+	}
 }
 
 func TestInstallMalformedJSONLeavesFileUntouched(t *testing.T) {

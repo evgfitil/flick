@@ -42,8 +42,11 @@ func Install(o Options) error {
 		return err
 	}
 	// Print Kitty remote-control guidance after wiring the hooks; this never
-	// edits kitty.conf, it only tells the user what to configure.
-	printKittyGuidance(o.Stdout, o.Getenv)
+	// edits kitty.conf, it only tells the user what to configure. Skipped on a
+	// dry run so its output stays limited to the settings.json preview.
+	if !o.DryRun {
+		printKittyGuidance(o.Stdout, o.Getenv)
+	}
 	return nil
 }
 
@@ -68,6 +71,13 @@ func apply(o Options, action string, transform func([]byte) ([]byte, error)) err
 	existing, existed, mode, err := readSettings(path)
 	if err != nil {
 		return err
+	}
+
+	// Uninstalling against a missing file has nothing to remove; return without
+	// creating an empty settings.json the user never had.
+	if !existed && action == "uninstall" {
+		_, _ = fmt.Fprintf(o.Stdout, "flick uninstall: no settings file at %s; nothing to remove\n", path)
+		return nil
 	}
 
 	updated, err := transform(existing)
