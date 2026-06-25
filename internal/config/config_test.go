@@ -130,6 +130,37 @@ func TestLoadMalformedYAMLReturnsDefaultsAndError(t *testing.T) {
 	}
 }
 
+func TestLoadUnreadablePathReturnsDefaultsAndError(t *testing.T) {
+	// FLICK_CONFIG pointing at a directory reaches overlayFile (configPath uses
+	// it verbatim) and os.ReadFile fails with a non-IsNotExist error: Load must
+	// surface that error while still yielding defaults.
+	dir := t.TempDir()
+
+	cfg, err := Load(envFunc(map[string]string{"FLICK_CONFIG": dir}))
+	if err == nil {
+		t.Fatalf("a directory path must return a read error")
+	}
+	if cfg.Theme != "signal" || cfg.Appearance != "light" {
+		t.Fatalf("got %+v, want defaults despite read error", cfg)
+	}
+}
+
+func TestLoadXDGMissingFallsBackToHOME(t *testing.T) {
+	// XDG_CONFIG_HOME is set but holds no flick/config.yaml: configPath must skip
+	// it and fall through to the HOME candidate.
+	xdg := t.TempDir() // empty: no flick/config.yaml
+	home := t.TempDir()
+	writeFile(t, home, ".config/flick/config.yaml", "theme: glacier\n")
+
+	cfg, err := Load(envFunc(map[string]string{"XDG_CONFIG_HOME": xdg, "HOME": home}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.Theme != "glacier" {
+		t.Fatalf("got %+v, want HOME fallback (glacier)", cfg)
+	}
+}
+
 func TestLoadEnvOverridesFile(t *testing.T) {
 	dir := t.TempDir()
 	path := writeFile(t, dir, "config.yaml", "theme: terra\nappearance: dark\n")

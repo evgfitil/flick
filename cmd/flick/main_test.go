@@ -243,6 +243,29 @@ func TestRunHookThemeResolution(t *testing.T) {
 	}
 }
 
+func TestRunHookMalformedConfigPaintsDefaults(t *testing.T) {
+	// A malformed config file makes config.Load return an error; runHook must
+	// swallow it (fail-soft) and paint the default Signal/light working palette.
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	if err := os.WriteFile(path, []byte("theme: [terra\n  bad"), 0o600); err != nil {
+		t.Fatalf("write temp config: %v", err)
+	}
+	env := paintableEnv()
+	env["FLICK_CONFIG"] = path
+
+	p := &fakePainter{}
+	d, _, _ := newTestDeps(env, `{"hook_event_name":"UserPromptSubmit"}`, p, nil)
+
+	runHook(d)
+
+	if len(p.setColors) != 1 {
+		t.Fatalf("expected exactly one paint call, got %d", len(p.setColors))
+	}
+	if got := p.setColors[0]["active_bg"]; got != "#b9cbd8" {
+		t.Errorf("active_bg = %q, want signal/light default #b9cbd8", got)
+	}
+}
+
 func TestRunHookGuardFailNoPaint(t *testing.T) {
 	tests := []struct {
 		name string
