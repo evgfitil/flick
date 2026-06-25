@@ -169,12 +169,12 @@ reset path, and a new config layer wired in at `cmd/flick`.
 
 ### Task 6: Documentation
 
-- [ ] update the project `CLAUDE.md` (layout + Conventions) to mention
+- [x] update the project `CLAUDE.md` (layout + Conventions) to mention
   `internal/config`, the YAML config file, theme/appearance selection, and the
   `FLICK_COLOR_*` escape hatch; note the new `gopkg.in/yaml.v3` dependency.
-- [ ] add a documented sample `config.yaml` snippet (in `CLAUDE.md` or the ADR)
+- [x] add a documented sample `config.yaml` snippet (in `CLAUDE.md` or the ADR)
   showing `theme` and `appearance`.
-- [ ] run `/mdlint` on any changed Markdown (excluding Obsidian vault notes).
+- [x] run `/mdlint` on any changed Markdown (excluding Obsidian vault notes).
 
 *Note: ralphex automatically moves completed plans to `docs/plans/completed/`.*
 
