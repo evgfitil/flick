@@ -88,21 +88,21 @@ reset path, and a new config layer wired in at `cmd/flick`.
 
 ### Task 1: Richer per-state color model and four-key reset
 
-- [ ] add `StateColors{Accent, ActiveBg, InactiveBg string}` in
+- [x] add `StateColors{Accent, ActiveBg, InactiveBg string}` in
   `internal/state/palette.go` and change `Palette` to hold a `StateColors` for
   `Working` / `NeedsYou` / `Done`.
-- [ ] rewrite `Colors(s)` to emit four Kitty keys — `active_fg=acc`,
+- [x] rewrite `Colors(s)` to emit four Kitty keys — `active_fg=acc`,
   `inactive_fg=acc`, `active_bg=a_bg`, `inactive_bg=i_bg`; `Clear` returns all
   four set to `NONE`; `Ignore` still returns `nil,false`.
-- [ ] keep `DefaultPalette()` compiling with a temporary inline palette (will be
+- [x] keep `DefaultPalette()` compiling with a temporary inline palette (will be
   repointed to Signal/light in Task 2); preserve `isValidColor`.
-- [ ] extend `internal/kitty/kitty.go` `Reset()` to reset all four keys
+- [x] extend `internal/kitty/kitty.go` `Reset()` to reset all four keys
   (`active_fg`, `inactive_fg`, `active_bg`, `inactive_bg`) to `NONE`.
-- [ ] update `internal/state/palette_test.go` to assert the four keys per state
+- [x] update `internal/state/palette_test.go` to assert the four keys per state
   and four `NONE` keys for `Clear` (success + `Ignore` no-paint case).
-- [ ] update `internal/kitty/kitty_test.go` `Reset` argv expectation to four
+- [x] update `internal/kitty/kitty_test.go` `Reset` argv expectation to four
   sorted keys.
-- [ ] run `go test ./...` — must pass before Task 2.
+- [x] run `go test ./...` — must pass before Task 2.
 
 ### Task 2: Built-in themes registry and palette resolution
 

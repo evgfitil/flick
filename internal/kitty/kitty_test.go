@@ -62,7 +62,7 @@ func TestReset(t *testing.T) {
 		t.Fatalf("Reset: unexpected error: %v", err)
 	}
 
-	want := []string{"@", "set-tab-color", "--self", "active_bg=NONE", "inactive_bg=NONE"}
+	want := []string{"@", "set-tab-color", "--self", "active_bg=NONE", "active_fg=NONE", "inactive_bg=NONE", "inactive_fg=NONE"}
 	if !reflect.DeepEqual(r.args, want) {
 		t.Errorf("argv = %v, want %v", r.args, want)
 	}
