@@ -56,17 +56,18 @@ The owner already has a Homebrew tap repository at
 3. **Release pipeline via GoReleaser.** A `.goreleaser.yaml` builds static
    binaries for `darwin` and `linux` on `amd64` and `arm64`, producing archives
    plus a `checksums.txt`. A GitHub Actions workflow triggered on `v*` tags runs
-   GoReleaser, which creates the GitHub Release and **auto-publishes the formula**
-   to `evgfitil/homebrew-tap` (the `brews` block), authenticated with a
-   `HOMEBREW_TAP_GITHUB_TOKEN` repository secret scoped to the tap repo. Install
-   on macOS or Linux: `brew install evgfitil/tap/flick`.
+   GoReleaser, which creates the GitHub Release and **auto-publishes the cask**
+   to `evgfitil/homebrew-tap` (the `homebrew_casks` block), authenticated with a
+   `HOMEBREW_TAP_GITHUB_TOKEN` repository secret scoped to the tap repo. GoReleaser
+   2.16 deprecated `brews`; the project uses `homebrew_casks`, which is macOS-only.
+   Install on macOS: `brew install evgfitil/tap/flick`.
 
 4. **Linux installer script.** Ship `install.sh` served over `curl -fsSL … | sh`.
    It detects OS/arch, downloads the matching archive from the latest GitHub
    Release, verifies it against `checksums.txt`, and installs to `~/.local/bin`
    (overridable via a prefix variable), warning if that directory is not on
-   `PATH`. Homebrew also works on Linux through the same tap, so this serves users
-   who do not run brew.
+   `PATH`. Because the Homebrew cask is macOS-only, this is the primary install
+   path for Linux users.
 
 5. **License: MIT.** Add a `LICENSE` file. Public distribution and the Homebrew
    formula audit both require an explicit license; its absence means "all rights
@@ -76,10 +77,10 @@ The owner already has a Homebrew tap repository at
 
 Positive:
 
-- One-line install on macOS (`brew install evgfitil/tap/flick`) and Linux (brew
-  or `install.sh`), then a single `flick install` to wire the hooks.
+- One-line install on macOS (`brew install evgfitil/tap/flick`) and Linux
+  (`install.sh`), then a single `flick install` to wire the hooks.
 - Tagging `vX.Y.Z` is the only release action; GoReleaser handles artifacts, the
-  GitHub Release, and the formula bump. This composes with the versioning from
+  GitHub Release, and the cask bump. This composes with the versioning from
   the `ReadBuildInfo` change (the tag flows into `flick version`).
 - `flick install` is the durable wiring path regardless of how the binary
   arrived, and `--dry-run` plus a backup make it safe to run.

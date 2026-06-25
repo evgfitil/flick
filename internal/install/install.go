@@ -65,7 +65,7 @@ func apply(o Options, action string, transform func([]byte) ([]byte, error)) err
 		return err
 	}
 
-	existing, existed, err := readSettings(path)
+	existing, existed, mode, err := readSettings(path)
 	if err != nil {
 		return err
 	}
@@ -84,13 +84,9 @@ func apply(o Options, action string, transform func([]byte) ([]byte, error)) err
 		return fmt.Errorf("create settings directory: %w", err)
 	}
 
-	mode := os.FileMode(defaultFileMode)
 	if existed {
 		if err := backup(path, existing); err != nil {
 			return err
-		}
-		if info, statErr := os.Stat(path); statErr == nil {
-			mode = info.Mode().Perm()
 		}
 	}
 
@@ -102,23 +98,37 @@ func apply(o Options, action string, transform func([]byte) ([]byte, error)) err
 	return nil
 }
 
-// readSettings reads the settings file. A non-existent file is not an error:
-// it returns nil bytes and existed=false so callers start from an empty config.
-func readSettings(path string) (data []byte, existed bool, err error) {
-	data, err = os.ReadFile(path)
+// readSettings reads the settings file and the mode to preserve when rewriting
+// it. The mode is taken from the same open handle as the contents, so a rewrite
+// can never carry the permission bits of a file other than the one it read. A
+// non-existent file is not an error: it returns nil bytes, existed=false, and
+// the default mode so callers start from an empty config.
+func readSettings(path string) (data []byte, existed bool, mode os.FileMode, err error) {
+	f, err := os.Open(path)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, false, nil
+			return nil, false, defaultFileMode, nil
 		}
-		return nil, false, fmt.Errorf("read settings %s: %w", path, err)
+		return nil, false, defaultFileMode, fmt.Errorf("open settings %s: %w", path, err)
 	}
-	return data, true, nil
+	defer func() { _ = f.Close() }()
+
+	info, err := f.Stat()
+	if err != nil {
+		return nil, false, defaultFileMode, fmt.Errorf("stat settings %s: %w", path, err)
+	}
+	data, err = io.ReadAll(f)
+	if err != nil {
+		return nil, false, defaultFileMode, fmt.Errorf("read settings %s: %w", path, err)
+	}
+	return data, true, info.Mode().Perm(), nil
 }
 
 // backup writes the pre-change file contents to a timestamped sibling
-// (settings.json.bak-<unix-ts>) so a user can recover the prior state.
+// (settings.json.bak-<unix-nanos>) so a user can recover the prior state. The
+// nanosecond stamp keeps successive backups within the same second distinct.
 func backup(path string, data []byte) error {
-	bak := fmt.Sprintf("%s.bak-%d", path, time.Now().Unix())
+	bak := fmt.Sprintf("%s.bak-%d", path, time.Now().UnixNano())
 	if err := os.WriteFile(bak, data, defaultFileMode); err != nil {
 		return fmt.Errorf("write backup %s: %w", bak, err)
 	}

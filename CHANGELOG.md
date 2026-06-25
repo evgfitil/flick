@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `flick install` / `flick uninstall` subcommands that idempotently register and
+  remove flick's four Claude Code hooks in `~/.claude/settings.json`, writing the
+  binary's absolute path, taking a timestamped backup before any write, and
+  supporting `--dry-run` (see `docs/adr/0003-install-and-distribution.md`).
+- `flick install` prints Kitty remote-control status and the `kitty.conf` snippet
+  to enable it; it never edits `kitty.conf`.
+- Binary distribution: a Homebrew cask (`brew install evgfitil/tap/flick`, macOS)
+  and a Linux `curl | sh` installer (`install.sh`) that verifies the release
+  SHA-256 and honors `PREFIX` (install dir) and `VERSION` (pin a release tag).
+- GoReleaser configuration and a tagged-release GitHub Actions workflow producing
+  darwin/linux x amd64/arm64 archives plus `checksums.txt`.
+- MIT `LICENSE`.
+
 ## [0.1.0] - 2026-06-25
 
 First tagged release: the MVP plus tab themes.

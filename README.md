@@ -72,7 +72,8 @@ archive, verifies its SHA-256 checksum, and installs the binary to
 curl -fsSL https://raw.githubusercontent.com/evgfitil/flick/main/install.sh | sh
 ```
 
-The installer warns if the install dir is not on your `PATH`.
+The installer warns if the install dir is not on your `PATH`. Pin a specific
+release with `VERSION` (e.g. `VERSION=v0.1.0`); the default is the latest release.
 
 **From source (any platform).** With a Go toolchain:
 
@@ -291,3 +292,5 @@ is unset, the log lands under `~/.local/state/flick/flick.log`.
 - MVP implementation plan: `docs/plans/20260623-flick-mvp.md`
 - Tab themes decision record (theme hex values): `docs/adr/0002-tab-themes.md`
 - Tab themes implementation plan: `docs/plans/20260625-tab-themes.md`
+- Install and distribution decision record: `docs/adr/0003-install-and-distribution.md`
+- Install and distribution implementation plan: `docs/plans/20260625-install-and-distribution.md`

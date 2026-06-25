@@ -126,6 +126,31 @@ func TestInstallBacksUpExistingFile(t *testing.T) {
 	}
 }
 
+func TestInstallPreservesFileMode(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".claude")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	// Seed a restrictive mode; rewriting must not widen it to the 0o644 default.
+	if err := os.WriteFile(settingsFile(home), []byte(`{"model":"x"}`), 0o600); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+
+	o, _, _ := testOptions(t, home)
+	if err := Install(o); err != nil {
+		t.Fatalf("Install: %v", err)
+	}
+
+	info, err := os.Stat(settingsFile(home))
+	if err != nil {
+		t.Fatalf("stat settings: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Errorf("file mode = %o, want 600 (existing mode must be preserved)", got)
+	}
+}
+
 func TestInstallDryRunWritesNothing(t *testing.T) {
 	home := t.TempDir()
 	o, out, _ := testOptions(t, home)
