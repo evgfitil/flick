@@ -1,8 +1,6 @@
 # Current working context / scratch — not part of the tracked project yet.
-# Only docs/adr and docs/plans are tracked for now.
 /.claude/
 /CLAUDE.md
-/README.md
 /docs/RESEARCH.md
 /docs/REVIEW-DECISIONS.tmp.md
 
