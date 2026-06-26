@@ -9,8 +9,8 @@ import (
 	"time"
 )
 
-// defaultFileMode is used for a freshly created settings.json and its backups.
-// When an existing file is rewritten, its current mode is preserved instead.
+// defaultFileMode is used for a freshly created settings.json. When an existing
+// file is rewritten or backed up, its current mode is preserved instead.
 const defaultFileMode = 0o644
 
 // Options bundles the injectable dependencies of install/uninstall so the real
@@ -117,9 +117,11 @@ func apply(o Options, action string, transform func([]byte) ([]byte, error)) err
 		return fmt.Errorf("create settings directory: %w", err)
 	}
 
-	// Back up the prior contents before overwriting them.
+	// Back up the prior contents before overwriting them, preserving the source
+	// file's mode so a restricted settings.json (e.g. 0600) is not exposed by a
+	// world-readable backup.
 	if existed {
-		if err := backup(path, existing); err != nil {
+		if err := backup(path, existing, mode); err != nil {
 			return err
 		}
 	}
@@ -161,9 +163,10 @@ func readSettings(path string) (data []byte, existed bool, mode os.FileMode, err
 // backup writes the pre-change file contents to a timestamped sibling
 // (settings.json.bak-<unix-nanos>) so a user can recover the prior state. The
 // nanosecond stamp keeps successive backups within the same second distinct.
-func backup(path string, data []byte) error {
+// The source file's mode is reused so the backup never widens permissions.
+func backup(path string, data []byte, mode os.FileMode) error {
 	bak := fmt.Sprintf("%s.bak-%d", path, time.Now().UnixNano())
-	if err := os.WriteFile(bak, data, defaultFileMode); err != nil {
+	if err := os.WriteFile(bak, data, mode); err != nil {
 		return fmt.Errorf("write backup %s: %w", bak, err)
 	}
 	return nil

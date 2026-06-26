@@ -149,6 +149,19 @@ func TestInstallPreservesFileMode(t *testing.T) {
 	if got := info.Mode().Perm(); got != 0o600 {
 		t.Errorf("file mode = %o, want 600 (existing mode must be preserved)", got)
 	}
+
+	// The backup of a restricted file must not widen its permissions.
+	matches, _ := filepath.Glob(settingsFile(home) + ".bak-*")
+	if len(matches) != 1 {
+		t.Fatalf("got %d backups, want 1", len(matches))
+	}
+	bakInfo, err := os.Stat(matches[0])
+	if err != nil {
+		t.Fatalf("stat backup: %v", err)
+	}
+	if got := bakInfo.Mode().Perm(); got != 0o600 {
+		t.Errorf("backup mode = %o, want 600 (source mode must be preserved)", got)
+	}
 }
 
 func TestInstallDryRunWritesNothing(t *testing.T) {
