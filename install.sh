@@ -84,6 +84,14 @@ case "$tag" in
 	*) fail "unexpected release tag: ${tag} (expected vX.Y.Z)" ;;
 esac
 
+# Normalize to the v-prefixed form GitHub uses for tags. A pinned VERSION may be
+# given unprefixed (e.g. 1.2.3); the download URLs interpolate ${tag}, which must
+# match the actual tag or every download 404s.
+case "$tag" in
+	v*) ;;
+	*) tag="v${tag}" ;;
+esac
+
 # GoReleaser strips the leading `v` from the tag for the archive name.
 version="${tag#v}"
 archive="flick_${version}_${os}_${arch}.tar.gz"
