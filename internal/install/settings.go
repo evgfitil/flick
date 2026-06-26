@@ -77,19 +77,16 @@ func merge(existing []byte, binPath string) ([]byte, error) {
 			return nil, fmt.Errorf("encode %s hook: %w", ev.name, err)
 		}
 
-		groups := hooks[ev.name]
-		replaced := false
-		for i, g := range groups {
-			if isFlickGroup(g) {
-				groups[i] = raw
-				replaced = true
-				break
+		// Drop every existing flick group, then append exactly one fresh
+		// group, so a file with duplicate flick groups (e.g. hand-edited)
+		// collapses to a single hook rather than keeping the extras.
+		kept := make([]json.RawMessage, 0, len(hooks[ev.name]))
+		for _, g := range hooks[ev.name] {
+			if !isFlickGroup(g) {
+				kept = append(kept, g)
 			}
 		}
-		if !replaced {
-			groups = append(groups, raw)
-		}
-		hooks[ev.name] = groups
+		hooks[ev.name] = append(kept, raw)
 	}
 
 	return encodeSettings(settings, hooks)

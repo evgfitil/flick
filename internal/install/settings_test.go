@@ -152,6 +152,36 @@ func TestMergeUpdatesStaleFlickPath(t *testing.T) {
 	}
 }
 
+func TestMergeCollapsesDuplicateFlickGroups(t *testing.T) {
+	// A hand-edited file with two flick groups in one event must collapse to a
+	// single group, matching the "never duplicated" guarantee.
+	existing := []byte(`{
+	  "hooks": {
+	    "Stop": [
+	      {"hooks": [{"type": "command", "command": "/old/a/flick hook"}]},
+	      {"hooks": [{"type": "command", "command": "/old/b/flick hook"}]}
+	    ]
+	  }
+	}`)
+
+	out, err := merge(existing, testBin)
+	if err != nil {
+		t.Fatalf("merge: %v", err)
+	}
+
+	groups := flickGroups(t, out, "Stop")
+	if len(groups) != 1 {
+		t.Fatalf("Stop: got %d flick groups, want 1 (duplicates collapsed)", len(groups))
+	}
+	var g hookGroup
+	if err := json.Unmarshal(groups[0], &g); err != nil {
+		t.Fatalf("decode group: %v", err)
+	}
+	if want := testBin + " hook"; g.Hooks[0].Command != want {
+		t.Errorf("command not updated: got %q, want %q", g.Hooks[0].Command, want)
+	}
+}
+
 func TestRemoveIsInverseAndPreservesForeignHooks(t *testing.T) {
 	existing := []byte(`{
 	  "model": "x",
