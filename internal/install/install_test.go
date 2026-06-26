@@ -199,6 +199,67 @@ func TestUninstallMissingFileIsNoOp(t *testing.T) {
 	}
 }
 
+func TestUninstallDryRunWritesNothing(t *testing.T) {
+	home := t.TempDir()
+	o, _, _ := testOptions(t, home)
+	if err := Install(o); err != nil {
+		t.Fatalf("Install: %v", err)
+	}
+	before, err := os.ReadFile(settingsFile(home))
+	if err != nil {
+		t.Fatalf("read settings: %v", err)
+	}
+	backupsBefore := backupCount(t, home)
+
+	var out strings.Builder
+	o.Stdout = &out
+	o.DryRun = true
+	if err := Uninstall(o); err != nil {
+		t.Fatalf("Uninstall dry-run: %v", err)
+	}
+
+	after, err := os.ReadFile(settingsFile(home))
+	if err != nil {
+		t.Fatalf("read settings: %v", err)
+	}
+	if string(after) != string(before) {
+		t.Errorf("uninstall dry-run modified settings:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+	if n := backupCount(t, home); n != backupsBefore {
+		t.Errorf("uninstall dry-run wrote a backup (%d, want %d)", n, backupsBefore)
+	}
+	if !strings.Contains(out.String(), "dry-run") {
+		t.Errorf("uninstall dry-run output missing marker: %q", out.String())
+	}
+}
+
+func TestInstallUnreadableFileErrors(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root bypasses file permission checks")
+	}
+	home := t.TempDir()
+	dir := filepath.Join(home, ".claude")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	// A settings.json that exists but cannot be opened must surface an error, not
+	// be mistaken for a missing file and overwritten.
+	path := settingsFile(home)
+	if err := os.WriteFile(path, []byte(`{"model":"x"}`), 0o000); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(path, 0o644) })
+
+	o, _, _ := testOptions(t, home)
+	if err := Install(o); err == nil {
+		t.Fatal("Install: expected error on an unreadable settings file")
+	}
+	// The read failed before any write, so no backup should exist.
+	if n := backupCount(t, home); n != 0 {
+		t.Errorf("got %d backups, want 0 (read failed before any write)", n)
+	}
+}
+
 func TestInstallMalformedJSONLeavesFileUntouched(t *testing.T) {
 	home := t.TempDir()
 	dir := filepath.Join(home, ".claude")

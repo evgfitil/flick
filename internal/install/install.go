@@ -1,6 +1,7 @@
 package install
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -30,7 +31,8 @@ type Options struct {
 // PATH. It is idempotent (re-running updates an existing flick hook in place).
 // A missing or empty settings file is treated as an empty config. Malformed
 // JSON is a hard error: nothing is written. Unless DryRun is set, the prior
-// file is backed up before the updated file is written atomically.
+// file is backed up (only when the write changes it) before the updated file is
+// written atomically.
 func Install(o Options) error {
 	binPath, err := o.Executable()
 	if err != nil {
@@ -94,7 +96,9 @@ func apply(o Options, action string, transform func([]byte) ([]byte, error)) err
 		return fmt.Errorf("create settings directory: %w", err)
 	}
 
-	if existed {
+	// Back up only when the write actually changes the file. A no-op re-run (e.g.
+	// repeated idempotent install) would otherwise pile up identical backups.
+	if existed && !bytes.Equal(existing, updated) {
 		if err := backup(path, existing); err != nil {
 			return err
 		}

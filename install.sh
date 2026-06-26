@@ -74,8 +74,15 @@ tag="${VERSION:-}"
 if [ -z "$tag" ]; then
 	api="https://api.github.com/repos/${REPO}/releases/latest"
 	tag="$(download_stdout "$api" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
-	[ -n "$tag" ] || fail "could not resolve the latest release tag from GitHub"
+	[ -n "$tag" ] || fail "could not resolve the latest release tag from GitHub (set VERSION=vX.Y.Z to pin a release)"
 fi
+
+# Validate the tag is a SemVer release before interpolating it into download
+# URLs, so a malformed VERSION fails clearly instead of as an opaque 404.
+case "$tag" in
+	v[0-9]*.[0-9]*.[0-9]* | [0-9]*.[0-9]*.[0-9]*) ;;
+	*) fail "unexpected release tag: ${tag} (expected vX.Y.Z)" ;;
+esac
 
 # GoReleaser strips the leading `v` from the tag for the archive name.
 version="${tag#v}"

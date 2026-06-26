@@ -6,7 +6,9 @@ project_name: flick
 
 before:
   hooks:
-    - go mod tidy
+    # Verify dependencies are present without mutating go.mod/go.sum during a
+    # release; the checked-out tag is already tidy in CI.
+    - go mod download
 
 builds:
   - id: flick

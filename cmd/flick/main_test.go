@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -441,6 +440,11 @@ func TestRunInstallUninstall(t *testing.T) {
 	if !strings.Contains(string(data), binPath+" hook") {
 		t.Errorf("settings missing absolute hook command %q:\n%s", binPath+" hook", data)
 	}
+	// The Notification hook must carry the permission_prompt matcher end-to-end,
+	// so Install wires the matcher-only discrimination, not just the event names.
+	if !strings.Contains(string(data), "permission_prompt") {
+		t.Errorf("settings missing Notification permission_prompt matcher:\n%s", data)
+	}
 
 	// install is idempotent: re-running produces identical content.
 	d, _, _ = setupDeps(home, binPath)
@@ -503,7 +507,3 @@ func TestRunInstallExecutableErrorExits1(t *testing.T) {
 		t.Errorf("stderr missing failure note:\n%s", errBuf.String())
 	}
 }
-
-// Ensure deps' default painter constructor compiles against the real client by
-// exercising the io.Writer plumbing once.
-var _ io.Writer = (*bytes.Buffer)(nil)
