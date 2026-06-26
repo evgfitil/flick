@@ -239,6 +239,26 @@ func TestRemoveDropsHooksKeyWhenEmpty(t *testing.T) {
 	}
 }
 
+func TestNullHooksValueIsTreatedAsEmpty(t *testing.T) {
+	existing := []byte(`{"hooks": null}`)
+
+	out, err := merge(existing, testBin)
+	if err != nil {
+		t.Fatalf("merge: %v", err)
+	}
+	var settings map[string]json.RawMessage
+	if err := json.Unmarshal(out, &settings); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	if _, ok := settings["hooks"]; !ok {
+		t.Errorf("merge should add hooks for null hooks value: %s", out)
+	}
+
+	if _, err := remove(existing); err != nil {
+		t.Fatalf("remove: %v", err)
+	}
+}
+
 func TestMalformedJSONErrors(t *testing.T) {
 	bad := []byte(`{"hooks": ]`)
 	if _, err := merge(bad, testBin); err == nil {

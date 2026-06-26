@@ -146,6 +146,11 @@ func decodeHooks(settings map[string]json.RawMessage) (map[string][]json.RawMess
 	if err := json.Unmarshal(raw, &hooks); err != nil {
 		return nil, fmt.Errorf("parse hooks: %w", err)
 	}
+	// A JSON null leaves the map nil after unmarshal; treat it as the
+	// missing/empty case so callers can safely assign into it.
+	if hooks == nil {
+		hooks = map[string][]json.RawMessage{}
+	}
 	return hooks, nil
 }
 
