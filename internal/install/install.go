@@ -92,13 +92,33 @@ func apply(o Options, action string, transform func([]byte) ([]byte, error)) err
 		return nil
 	}
 
+	// Decide whether flick's hooks actually changed. Comparing against a canonical
+	// round-trip of the existing file (not its raw bytes) means a differently
+	// formatted file flick has no hooks in is left untouched: an uninstall finds
+	// nothing to remove and an idempotent re-install is a no-op, neither rewriting
+	// the file nor leaving a spurious backup.
+	if existed {
+		canonical, ok := canonicalize(existing)
+		unchanged := bytes.Equal(canonical, updated)
+		if !ok {
+			unchanged = bytes.Equal(existing, updated)
+		}
+		if unchanged {
+			if action == "uninstall" {
+				_, _ = fmt.Fprintf(o.Stdout, "flick uninstall: no flick hooks in %s; nothing to remove\n", path)
+			} else {
+				_, _ = fmt.Fprintf(o.Stdout, "flick install: %s already up to date; no changes\n", path)
+			}
+			return nil
+		}
+	}
+
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("create settings directory: %w", err)
 	}
 
-	// Back up only when the write actually changes the file. A no-op re-run (e.g.
-	// repeated idempotent install) would otherwise pile up identical backups.
-	if existed && !bytes.Equal(existing, updated) {
+	// Back up the prior contents before overwriting them.
+	if existed {
 		if err := backup(path, existing); err != nil {
 			return err
 		}

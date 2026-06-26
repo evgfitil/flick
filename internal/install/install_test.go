@@ -233,6 +233,40 @@ func TestUninstallDryRunWritesNothing(t *testing.T) {
 	}
 }
 
+func TestUninstallNoFlickHooksLeavesFileUntouched(t *testing.T) {
+	home := t.TempDir()
+	dir := filepath.Join(home, ".claude")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	// A file with only foreign content, formatted differently from flick's
+	// canonical output (tabs, no trailing newline). Uninstall must not reformat
+	// it or leave a backup behind: there is nothing of flick's to remove.
+	prior := []byte("{\n\t\"model\": \"x\",\n\t\"hooks\": {\n\t\t\"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"/opt/other.py\"}]}]\n\t}\n}")
+	if err := os.WriteFile(settingsFile(home), prior, 0o644); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+
+	o, out, _ := testOptions(t, home)
+	if err := Uninstall(o); err != nil {
+		t.Fatalf("Uninstall: %v", err)
+	}
+
+	after, err := os.ReadFile(settingsFile(home))
+	if err != nil {
+		t.Fatalf("read settings: %v", err)
+	}
+	if string(after) != string(prior) {
+		t.Errorf("uninstall reformatted a file with no flick hooks:\nbefore:\n%s\nafter:\n%s", prior, after)
+	}
+	if n := backupCount(t, home); n != 0 {
+		t.Errorf("uninstall on a no-flick file wrote %d backups, want 0", n)
+	}
+	if !strings.Contains(out.String(), "nothing to remove") {
+		t.Errorf("uninstall no-flick output missing note: %q", out.String())
+	}
+}
+
 func TestInstallUnreadableFileErrors(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root bypasses file permission checks")

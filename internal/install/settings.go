@@ -122,6 +122,28 @@ func remove(existing []byte) ([]byte, error) {
 	return encodeSettings(settings, hooks)
 }
 
+// canonicalize round-trips settings.json through the same decode/encode path
+// merge and remove use, without changing any hooks. Comparing a transform's
+// output against the canonical form of the input reveals whether the transform
+// actually changed flick's hooks, as opposed to merely reformatting a file that
+// happened to be indented or ordered differently. It returns the canonical bytes
+// and false when the input is malformed (callers fall back to a raw comparison).
+func canonicalize(existing []byte) ([]byte, bool) {
+	settings, err := decodeSettings(existing)
+	if err != nil {
+		return nil, false
+	}
+	hooks, err := decodeHooks(settings)
+	if err != nil {
+		return nil, false
+	}
+	out, err := encodeSettings(settings, hooks)
+	if err != nil {
+		return nil, false
+	}
+	return out, true
+}
+
 // decodeSettings parses settings.json into a key-preserving map. Empty or
 // whitespace-only input yields an empty config (not an error).
 func decodeSettings(data []byte) (map[string]json.RawMessage, error) {
