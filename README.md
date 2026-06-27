@@ -183,6 +183,19 @@ that exists: `$FLICK_CONFIG` → `$XDG_CONFIG_HOME/flick/config.yaml` →
 `~/.config/flick/config.yaml`. A missing file is fine — the defaults
 (`signal`/`light`) are used.
 
+Create the file with `flick init` instead of hand-editing it; it writes a
+commented `config.yaml` to the first configured destination (same search order)
+and bakes in any `--theme` / `--appearance` you pass:
+
+```sh
+flick init                              # write the default commented config
+flick init --theme terra --appearance dark   # bake chosen values in
+flick init --force                      # overwrite an existing file (backed up first)
+flick init --dry-run                    # print the path and contents, write nothing
+```
+
+The rendered file:
+
 ```yaml
 # ~/.config/flick/config.yaml
 theme: signal       # signal | terra | glacier   (default: signal)
@@ -198,13 +211,17 @@ value falls back to the default (logged only when diagnostics are on).
 ```text
 flick hook       read a hook event on stdin and paint the current tab
 flick clear      reset the current tab color to the Kitty default
+flick init       write a commented config.yaml to the config destination
 flick install    register flick's hooks in ~/.claude/settings.json
 flick uninstall  remove flick's hooks from ~/.claude/settings.json
 flick version    print the flick version
 ```
 
 `install` and `uninstall` accept an optional `--dry-run` flag that prints what
-would change and writes nothing.
+would change and writes nothing. `init` also accepts `--dry-run`, plus
+`--theme` / `--appearance` to bake in values and `--force` to overwrite an
+existing file (backed up to `config.yaml.bak-<timestamp>` first); without
+`--force` an existing file is left untouched.
 
 `flick clear` is your recovery hatch: if a tab is stuck on a color (for example
 a session was killed before `SessionEnd` fired), run `flick clear` in that tab to

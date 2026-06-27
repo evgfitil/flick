@@ -136,10 +136,10 @@ and the `cmd/flick` dispatcher (alongside `install` / `uninstall`).
 
 ### Task 4: Documentation
 
-- [ ] README: in **Configuration**, say the file can be created with
+- [x] README: in **Configuration**, say the file can be created with
   `flick init` (point at it instead of hand-editing); add `flick init` to the
   **Commands** list; run `/mdlint` on README.
-- [ ] CLAUDE.md: document the `init` subcommand and its semantics
+- [x] CLAUDE.md: document the `init` subcommand and its semantics
   (template+flags, no-overwrite+`--force`+backup, dry-run, atomic write,
   user-invoked exit codes) alongside install/uninstall.
 
