@@ -403,6 +403,131 @@ func TestRunDispatch(t *testing.T) {
 	}
 }
 
+// initDeps wires deps for the init subcommand: a getenv pointing FLICK_CONFIG at
+// the given path and the given stdin (unused by init).
+func initDeps(configPath string) (deps, *bytes.Buffer, *bytes.Buffer) {
+	var out, errBuf bytes.Buffer
+	d := deps{
+		getenv:     envFunc(map[string]string{"FLICK_CONFIG": configPath}),
+		stdin:      strings.NewReader(""),
+		stdout:     &out,
+		stderr:     &errBuf,
+		newPainter: func(func(string) string) (painter, error) { return &fakePainter{}, nil },
+		executable: func() (string, error) { return "/opt/flick/flick", nil },
+	}
+	return d, &out, &errBuf
+}
+
+func TestRunInitWritesConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	d, out, errBuf := initDeps(path)
+
+	if code := run([]string{"init"}, d); code != 0 {
+		t.Fatalf("init exit code = %d, want 0 (stderr=%q)", code, errBuf.String())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read config after init: %v", err)
+	}
+	if !strings.Contains(string(data), "theme: signal") {
+		t.Errorf("config missing default theme:\n%s", data)
+	}
+	if !strings.Contains(string(data), "appearance: light") {
+		t.Errorf("config missing default appearance:\n%s", data)
+	}
+	if !strings.Contains(out.String(), "wrote") {
+		t.Errorf("init output missing confirmation:\n%s", out.String())
+	}
+}
+
+func TestRunInitBakesFlagValues(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	d, _, errBuf := initDeps(path)
+
+	if code := run([]string{"init", "--theme", "terra", "--appearance", "dark"}, d); code != 0 {
+		t.Fatalf("init exit code = %d, want 0 (stderr=%q)", code, errBuf.String())
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read config after init: %v", err)
+	}
+	if !strings.Contains(string(data), "theme: terra") {
+		t.Errorf("config missing chosen theme:\n%s", data)
+	}
+	if !strings.Contains(string(data), "appearance: dark") {
+		t.Errorf("config missing chosen appearance:\n%s", data)
+	}
+}
+
+func TestRunInitDryRunWritesNothing(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	d, out, _ := initDeps(path)
+
+	if code := run([]string{"init", "--dry-run"}, d); code != 0 {
+		t.Fatalf("init --dry-run exit code = %d, want 0", code)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("dry-run wrote config (err=%v), want no file", err)
+	}
+	if !strings.Contains(out.String(), "dry-run") {
+		t.Errorf("dry-run output missing marker:\n%s", out.String())
+	}
+}
+
+func TestRunInitExistingNoForceIsNoop(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	const original = "theme: glacier\n"
+	if err := os.WriteFile(path, []byte(original), 0o600); err != nil {
+		t.Fatalf("seed config: %v", err)
+	}
+
+	d, out, _ := initDeps(path)
+	if code := run([]string{"init"}, d); code != 0 {
+		t.Fatalf("init over existing exit code = %d, want 0", code)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read config: %v", err)
+	}
+	if string(data) != original {
+		t.Errorf("init overwrote existing file without --force:\n%s", data)
+	}
+	if !strings.Contains(out.String(), "already exists") {
+		t.Errorf("init output missing no-op notice:\n%s", out.String())
+	}
+}
+
+func TestRunInitFlagErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{name: "invalid theme", args: []string{"init", "--theme", "bogus"}},
+		{name: "invalid appearance", args: []string{"init", "--appearance", "sepia"}},
+		{name: "unknown flag", args: []string{"init", "--nope"}},
+		{name: "extra positional arg", args: []string{"init", "foo"}},
+		{name: "theme missing value", args: []string{"init", "--theme"}},
+		{name: "duplicate dry-run", args: []string{"init", "--dry-run", "--dry-run"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.yaml")
+			d, _, errBuf := initDeps(path)
+
+			if code := run(tt.args, d); code != 2 {
+				t.Fatalf("exit code = %d, want 2", code)
+			}
+			if _, err := os.Stat(path); !os.IsNotExist(err) {
+				t.Errorf("misuse wrote a config file, want none")
+			}
+			if errBuf.Len() == 0 {
+				t.Errorf("misuse produced no stderr message")
+			}
+		})
+	}
+}
+
 // setupDeps wires deps for the install/uninstall subcommands: a fixed binary
 // path and a getenv that points HOME at the given dir.
 func setupDeps(home, binPath string) (deps, *bytes.Buffer, *bytes.Buffer) {

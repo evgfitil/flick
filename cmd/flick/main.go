@@ -3,6 +3,7 @@
 //
 //	flick hook      read a hook event on stdin and paint the tab
 //	flick clear     reset the tab color to the Kitty default
+//	flick init      scaffold a commented config.yaml
 //	flick install   register flick's hooks in ~/.claude/settings.json
 //	flick uninstall remove flick's hooks from ~/.claude/settings.json
 //	flick version   print the flick version
@@ -137,6 +138,8 @@ func run(args []string, d deps) int {
 		return 0
 	case "install", "uninstall":
 		return runSetup(args[0], args[1:], d)
+	case "init":
+		return runInit(args[1:], d)
 	case "version":
 		_, _ = fmt.Fprintln(d.stdout, buildVersion())
 		return 0
@@ -181,6 +184,72 @@ func runSetup(action string, rest []string, d deps) int {
 		return 1
 	}
 	return 0
+}
+
+// runInit parses the init flags (--theme, --appearance, --force, --dry-run) and
+// scaffolds a config.yaml via config.Init. Unknown flags, repeated flags, a
+// flag missing its value, or an extra positional argument are CLI misuse and
+// exit 2; an invalid --theme/--appearance value also exits 2 (validated here so
+// internal/config stays independent of internal/state). A real write failure
+// exits 1; success or an existing-file no-op exits 0.
+func runInit(rest []string, d deps) int {
+	var theme, appearance string
+	var force, dryRun bool
+	themeSet, appearanceSet := false, false
+
+	for i := 0; i < len(rest); i++ {
+		a := rest[i]
+		switch {
+		case a == "--force" && !force:
+			force = true
+		case a == "--dry-run" && !dryRun:
+			dryRun = true
+		case a == "--theme" && !themeSet:
+			if i+1 >= len(rest) {
+				return initMisuse(d, "--theme requires a value")
+			}
+			i++
+			theme, themeSet = rest[i], true
+		case a == "--appearance" && !appearanceSet:
+			if i+1 >= len(rest) {
+				return initMisuse(d, "--appearance requires a value")
+			}
+			i++
+			appearance, appearanceSet = rest[i], true
+		default:
+			return initMisuse(d, fmt.Sprintf("unexpected argument %q", a))
+		}
+	}
+
+	if themeSet && !state.ValidTheme(theme) {
+		return initMisuse(d, fmt.Sprintf("invalid theme %q", theme))
+	}
+	if appearanceSet && !state.ValidAppearance(appearance) {
+		return initMisuse(d, fmt.Sprintf("invalid appearance %q", appearance))
+	}
+
+	o := config.InitOptions{
+		Getenv:     d.getenv,
+		Stdout:     d.stdout,
+		Stderr:     d.stderr,
+		Theme:      theme,
+		Appearance: appearance,
+		Force:      force,
+		DryRun:     dryRun,
+	}
+	if err := config.Init(o); err != nil {
+		_, _ = fmt.Fprintf(d.stderr, "flick init: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+// initMisuse reports a CLI-misuse error for init, prints usage, and returns the
+// exit-2 code.
+func initMisuse(d deps, msg string) int {
+	_, _ = fmt.Fprintf(d.stderr, "flick: init: %s\n", msg)
+	usage(d.stderr)
+	return 2
 }
 
 // runHook reads a hook event from stdin, maps it to a tab state, and paints the
@@ -256,6 +325,7 @@ func runClear(d deps) {
 
 // usage prints the subcommand summary to w.
 func usage(w io.Writer) {
-	_, _ = fmt.Fprintln(w, "usage: flick <hook|clear|install|uninstall|version>")
+	_, _ = fmt.Fprintln(w, "usage: flick <hook|clear|init|install|uninstall|version>")
 	_, _ = fmt.Fprintln(w, "       install/uninstall accept an optional --dry-run flag")
+	_, _ = fmt.Fprintln(w, "       init accepts --theme, --appearance, --force, --dry-run")
 }

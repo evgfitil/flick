@@ -122,17 +122,17 @@ and the `cmd/flick` dispatcher (alongside `install` / `uninstall`).
 
 ### Task 3: Wire `init` into the dispatcher
 
-- [ ] in `cmd/flick/main.go`, add an `init` case parsing `--theme`,
+- [x] in `cmd/flick/main.go`, add an `init` case parsing `--theme`,
   `--appearance`, `--force`, `--dry-run` (unknown flag / extra arg → exit 2,
   mirroring `runSetup`).
-- [ ] validate `--theme` / `--appearance` via `state.ValidTheme` /
+- [x] validate `--theme` / `--appearance` via `state.ValidTheme` /
   `state.ValidAppearance` before calling `config.Init`; invalid value → exit 2
   with a message. Map a real `config.Init` failure → exit 1; success → exit 0.
-- [ ] update the `usage` string to include `init`.
-- [ ] extend `cmd/flick/main_test.go`: happy path writes to a temp `HOME`,
+- [x] update the `usage` string to include `init`.
+- [x] extend `cmd/flick/main_test.go`: happy path writes to a temp `HOME`,
   `--dry-run` writes nothing, invalid `--theme`/`--appearance` exits 2, unknown
   flag exits 2, existing file without `--force` is a no-op (exit 0).
-- [ ] run `go test ./...` — must pass before Task 4.
+- [x] run `go test ./...` — must pass before Task 4.
 
 ### Task 4: Documentation
 
