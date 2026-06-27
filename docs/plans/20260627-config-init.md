@@ -145,11 +145,11 @@ and the `cmd/flick` dispatcher (alongside `install` / `uninstall`).
 
 ### Task 5: Verify acceptance criteria
 
-- [ ] verify all Overview behavior: path resolution order, default + flag values,
+- [x] verify all Overview behavior: path resolution order, default + flag values,
   no-overwrite/`--force`/backup, `--dry-run`, atomic write, exit codes.
-- [ ] confirm `internal/config` does not import `internal/state`.
-- [ ] run `go test ./... -cover`; coverage at least at the pre-change level.
-- [ ] run the gate: `gofmt -l .`, `go vet ./...`, `golangci-lint run` — clean.
+- [x] confirm `internal/config` does not import `internal/state`.
+- [x] run `go test ./... -cover`; coverage at least at the pre-change level.
+- [x] run the gate: `gofmt -l .`, `go vet ./...`, `golangci-lint run` — clean.
 
 ## Technical Details
 
