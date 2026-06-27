@@ -106,19 +106,19 @@ and the `cmd/flick` dispatcher (alongside `install` / `uninstall`).
 
 ### Task 2: config.Init (atomic write, backup, dry-run, no-overwrite)
 
-- [ ] add `InitOptions` (getenv, stdout, stderr, Theme, Appearance, Force,
+- [x] add `InitOptions` (getenv, stdout, stderr, Theme, Appearance, Force,
   DryRun, and an injectable timestamp/clock for the backup suffix) and
   `Init(InitOptions) error` to `internal/config`.
-- [ ] resolve the target path, create parent dirs; if the file exists and
+- [x] resolve the target path, create parent dirs; if the file exists and
   `!Force`, print `config already exists at <path>` and return nil (caller
   exits 0); on `Force`, write a timestamped backup `config.yaml.bak-<ts>` first.
-- [ ] write the rendered template **atomically** (temp file in the same dir +
+- [x] write the rendered template **atomically** (temp file in the same dir +
   `os.Rename`); on `DryRun`, print the path and the content and write nothing.
-- [ ] write tests against a temp `HOME` / `XDG_CONFIG_HOME` / `FLICK_CONFIG`:
+- [x] write tests against a temp `HOME` / `XDG_CONFIG_HOME` / `FLICK_CONFIG`:
   creates the file (default and custom values), respects each path source,
   creates parent dirs, no-overwrite without `--force` leaves the file unchanged,
   `--force` backs up then overwrites, `--dry-run` writes nothing.
-- [ ] run `go test ./...` — must pass before Task 3.
+- [x] run `go test ./...` — must pass before Task 3.
 
 ### Task 3: Wire `init` into the dispatcher
 

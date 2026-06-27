@@ -1,10 +1,12 @@
 package config
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // envFunc returns a getenv func backed by the given map.
@@ -251,5 +253,172 @@ func TestRenderTemplate(t *testing.T) {
 	out = renderTemplate("terra", "dark")
 	if !strings.Contains(out, "theme: terra") || !strings.Contains(out, "appearance: dark") {
 		t.Fatalf("custom values not substituted in:\n%s", out)
+	}
+}
+
+func TestInitCreatesDefaultFile(t *testing.T) {
+	home := t.TempDir()
+	var out bytes.Buffer
+	err := Init(InitOptions{
+		Getenv: envFunc(map[string]string{"HOME": home}),
+		Stdout: &out,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	path := filepath.Join(home, ".config", "flick", "config.yaml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("config not written: %v", err)
+	}
+	content := string(data)
+	if !strings.Contains(content, "theme: signal") || !strings.Contains(content, "appearance: light") {
+		t.Fatalf("default values missing in:\n%s", content)
+	}
+	if !strings.Contains(out.String(), "wrote "+path) {
+		t.Fatalf("missing wrote notice in output: %q", out.String())
+	}
+}
+
+func TestInitCreatesCustomValues(t *testing.T) {
+	home := t.TempDir()
+	err := Init(InitOptions{
+		Getenv:     envFunc(map[string]string{"HOME": home}),
+		Stdout:     &bytes.Buffer{},
+		Theme:      "terra",
+		Appearance: "dark",
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(home, ".config", "flick", "config.yaml"))
+	if err != nil {
+		t.Fatalf("config not written: %v", err)
+	}
+	content := string(data)
+	if !strings.Contains(content, "theme: terra") || !strings.Contains(content, "appearance: dark") {
+		t.Fatalf("custom values missing in:\n%s", content)
+	}
+}
+
+func TestInitRespectsPathSources(t *testing.T) {
+	t.Run("FLICK_CONFIG verbatim", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "nested", "custom.yaml")
+		err := Init(InitOptions{
+			Getenv: envFunc(map[string]string{"FLICK_CONFIG": path}),
+			Stdout: &bytes.Buffer{},
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if _, err := os.Stat(path); err != nil {
+			t.Fatalf("file not at FLICK_CONFIG path: %v", err)
+		}
+	})
+	t.Run("XDG wins over HOME", func(t *testing.T) {
+		xdg := t.TempDir()
+		home := t.TempDir()
+		err := Init(InitOptions{
+			Getenv: envFunc(map[string]string{"XDG_CONFIG_HOME": xdg, "HOME": home}),
+			Stdout: &bytes.Buffer{},
+		})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(xdg, "flick", "config.yaml")); err != nil {
+			t.Fatalf("file not at XDG path: %v", err)
+		}
+		if _, err := os.Stat(filepath.Join(home, ".config", "flick", "config.yaml")); err == nil {
+			t.Fatalf("HOME path should not have been written")
+		}
+	})
+}
+
+func TestInitNoDestinationConfigured(t *testing.T) {
+	err := Init(InitOptions{
+		Getenv: envFunc(nil),
+		Stdout: &bytes.Buffer{},
+	})
+	if err == nil {
+		t.Fatalf("expected an error when no destination is configured")
+	}
+}
+
+func TestInitNoOverwriteWithoutForce(t *testing.T) {
+	home := t.TempDir()
+	path := writeFile(t, home, ".config/flick/config.yaml", "theme: glacier\n")
+
+	var out bytes.Buffer
+	err := Init(InitOptions{
+		Getenv: envFunc(map[string]string{"HOME": home}),
+		Stdout: &out,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if string(data) != "theme: glacier\n" {
+		t.Fatalf("existing file was modified: %q", string(data))
+	}
+	if !strings.Contains(out.String(), "already exists") {
+		t.Fatalf("missing already-exists notice: %q", out.String())
+	}
+}
+
+func TestInitForceBacksUpThenOverwrites(t *testing.T) {
+	home := t.TempDir()
+	path := writeFile(t, home, ".config/flick/config.yaml", "theme: glacier\n")
+
+	stamp := time.Unix(1700000000, 0)
+	err := Init(InitOptions{
+		Getenv: envFunc(map[string]string{"HOME": home}),
+		Stdout: &bytes.Buffer{},
+		Force:  true,
+		Theme:  "terra",
+		Now:    func() time.Time { return stamp },
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if !strings.Contains(string(data), "theme: terra") {
+		t.Fatalf("file was not overwritten: %q", string(data))
+	}
+
+	bak := path + ".bak-1700000000"
+	bakData, err := os.ReadFile(bak)
+	if err != nil {
+		t.Fatalf("backup not written: %v", err)
+	}
+	if string(bakData) != "theme: glacier\n" {
+		t.Fatalf("backup has wrong contents: %q", string(bakData))
+	}
+}
+
+func TestInitDryRunWritesNothing(t *testing.T) {
+	home := t.TempDir()
+	var out bytes.Buffer
+	err := Init(InitOptions{
+		Getenv: envFunc(map[string]string{"HOME": home}),
+		Stdout: &out,
+		DryRun: true,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".config", "flick", "config.yaml")); err == nil {
+		t.Fatalf("dry-run must not write a file")
+	}
+	o := out.String()
+	if !strings.Contains(o, "dry-run") || !strings.Contains(o, "theme: signal") {
+		t.Fatalf("dry-run output missing path/content: %q", o)
 	}
 }
