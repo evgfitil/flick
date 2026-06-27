@@ -115,3 +115,31 @@ func fileExists(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && !info.IsDir()
 }
+
+// targetPath resolves the destination path for writing a config file, returning
+// the first *configured* candidate regardless of whether it exists:
+// $FLICK_CONFIG (verbatim) → $XDG_CONFIG_HOME/flick/config.yaml →
+// $HOME/.config/flick/config.yaml. Unlike configPath it does not require the
+// file to exist, so `flick init` can create it. It returns an empty string when
+// no candidate is configured.
+func targetPath(getenv func(string) string) string {
+	if p := getenv("FLICK_CONFIG"); p != "" {
+		return p
+	}
+	if dir := getenv("XDG_CONFIG_HOME"); dir != "" {
+		return filepath.Join(dir, "flick", "config.yaml")
+	}
+	if home := getenv("HOME"); home != "" {
+		return filepath.Join(home, ".config", "flick", "config.yaml")
+	}
+	return ""
+}
+
+// renderTemplate returns a commented config.yaml with theme and appearance set
+// to the given values and option/default hints in comments.
+func renderTemplate(theme, appearance string) string {
+	return fmt.Sprintf(`# flick configuration
+theme: %s       # signal | terra | glacier   (default: signal)
+appearance: %s   # light | dark               (default: light)
+`, theme, appearance)
+}

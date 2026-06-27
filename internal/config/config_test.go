@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -185,5 +186,70 @@ func TestLoadEnvOverridesDefaultsWithoutFile(t *testing.T) {
 	}
 	if cfg.Theme != "terra" || cfg.Appearance != "light" {
 		t.Fatalf("got %+v, want terra/light", cfg)
+	}
+}
+
+func TestTargetPath(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want string
+	}{
+		{
+			name: "FLICK_CONFIG verbatim wins",
+			env:  map[string]string{"FLICK_CONFIG": "/tmp/custom.yaml", "XDG_CONFIG_HOME": "/xdg", "HOME": "/home/u"},
+			want: "/tmp/custom.yaml",
+		},
+		{
+			name: "XDG wins over HOME",
+			env:  map[string]string{"XDG_CONFIG_HOME": "/xdg", "HOME": "/home/u"},
+			want: filepath.Join("/xdg", "flick", "config.yaml"),
+		},
+		{
+			name: "HOME fallback",
+			env:  map[string]string{"HOME": "/home/u"},
+			want: filepath.Join("/home/u", ".config", "flick", "config.yaml"),
+		},
+		{
+			name: "absent file still returns the configured path",
+			env:  map[string]string{"FLICK_CONFIG": "/does/not/exist.yaml"},
+			want: "/does/not/exist.yaml",
+		},
+		{
+			name: "no env configured yields empty",
+			env:  nil,
+			want: "",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := targetPath(envFunc(tt.env)); got != tt.want {
+				t.Fatalf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRenderTemplate(t *testing.T) {
+	// Defaults appear and comments are present.
+	out := renderTemplate("signal", "light")
+	for _, want := range []string{
+		"# flick configuration",
+		"theme: signal",
+		"appearance: light",
+		"signal | terra | glacier",
+		"light | dark",
+		"(default: signal)",
+		"(default: light)",
+	} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("rendered template missing %q in:\n%s", want, out)
+		}
+	}
+
+	// Custom values are substituted.
+	out = renderTemplate("terra", "dark")
+	if !strings.Contains(out, "theme: terra") || !strings.Contains(out, "appearance: dark") {
+		t.Fatalf("custom values not substituted in:\n%s", out)
 	}
 }

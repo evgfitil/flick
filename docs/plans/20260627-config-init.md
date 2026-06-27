@@ -92,17 +92,17 @@ and the `cmd/flick` dispatcher (alongside `install` / `uninstall`).
 
 ### Task 1: Target-path resolver and template renderer (pure)
 
-- [ ] add `targetPath(getenv func(string) string) string` to
+- [x] add `targetPath(getenv func(string) string) string` to
   `internal/config/config.go`: first **configured** destination, existence not
   required — `$FLICK_CONFIG` (verbatim) → `$XDG_CONFIG_HOME/flick/config.yaml` →
   `$HOME/.config/flick/config.yaml`; empty string only when none is configured.
-- [ ] add a template renderer (e.g. `renderTemplate(theme, appearance string)
+- [x] add a template renderer (e.g. `renderTemplate(theme, appearance string)
   string`) producing a commented `config.yaml` with `theme` / `appearance` set to
   the given values and option/default hints in comments.
-- [ ] write tests for `targetPath` (each source wins in order; absent file still
+- [x] write tests for `targetPath` (each source wins in order; absent file still
   returns the path; empty env → empty) and for `renderTemplate` (default
   signal/light and custom values appear; comments present).
-- [ ] run `go test ./...` — must pass before Task 2.
+- [x] run `go test ./...` — must pass before Task 2.
 
 ### Task 2: config.Init (atomic write, backup, dry-run, no-overwrite)
 
