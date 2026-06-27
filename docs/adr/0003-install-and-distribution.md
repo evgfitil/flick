@@ -58,7 +58,8 @@ The owner already has a Homebrew tap repository at
    plus a `checksums.txt`. A GitHub Actions workflow triggered on `v*` tags runs
    GoReleaser, which creates the GitHub Release and **auto-publishes the cask**
    to `evgfitil/homebrew-tap` (the `homebrew_casks` block), authenticated with a
-   `HOMEBREW_TAP_GITHUB_TOKEN` repository secret scoped to the tap repo. GoReleaser
+   repository secret (`FLICK_GORELEASER_TAP`, exposed to GoReleaser as the
+   `HOMEBREW_TAP_GITHUB_TOKEN` env var) scoped to the tap repo. GoReleaser
    2.16 deprecated `brews`; the project uses `homebrew_casks`, which is macOS-only.
    Install on macOS: `brew install evgfitil/tap/flick`.
 
@@ -90,7 +91,7 @@ Negative / accepted:
 - New, higher-risk surface: `flick install` mutates a user's `settings.json`.
   Mitigated by idempotency, a timestamped backup, `--dry-run`, and tests over the
   merge logic (malformed/empty/existing-hooks cases).
-- CI gains a secret (`HOMEBREW_TAP_GITHUB_TOKEN`) and a cross-repo dependency on
+- CI gains a secret (`FLICK_GORELEASER_TAP`) and a cross-repo dependency on
   the tap.
 - More moving parts to maintain (GoReleaser config, a workflow, an installer
   script).
