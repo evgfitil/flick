@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   supporting `--dry-run` (see `docs/adr/0003-install-and-distribution.md`).
 - `flick install` prints Kitty remote-control status and the `kitty.conf` snippet
   to enable it; it never edits `kitty.conf`.
+- `flick init` subcommand that scaffolds a commented `config.yaml` to the first
+  configured destination (`$FLICK_CONFIG` → `$XDG_CONFIG_HOME/flick` →
+  `$HOME/.config/flick`), with `--theme` / `--appearance` to bake in values,
+  `--force` (timestamped backup before overwrite), and `--dry-run`. Writes are
+  atomic and non-destructive by default (see `docs/adr/0002-tab-themes.md`).
 - Binary distribution: a Homebrew cask (`brew install evgfitil/tap/flick`, macOS)
   and a Linux `curl | sh` installer (`install.sh`) that verifies the release
   SHA-256 and honors `PREFIX` (install dir) and `VERSION` (pin a release tag).

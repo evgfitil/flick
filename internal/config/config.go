@@ -172,7 +172,7 @@ type InitOptions struct {
 // ($FLICK_CONFIG → $XDG_CONFIG_HOME/flick → $HOME/.config/flick), creating
 // parent directories. An existing file is left untouched (returning nil so the
 // caller exits 0) unless Force is set, in which case the prior contents are
-// backed up to config.yaml.bak-<unix-ts> before the file is overwritten. The
+// backed up to config.yaml.bak-<unix-nano-ts> before the file is overwritten. The
 // write is atomic (temp file in the destination dir + os.Rename) so a failure
 // never leaves a partial file. With DryRun nothing is written.
 func Init(o InitOptions) error {
@@ -191,17 +191,28 @@ func Init(o InitOptions) error {
 	}
 	content := []byte(renderTemplate(theme, appearance))
 
+	existing, existed, mode, err := readConfigFile(path)
+	if err != nil {
+		return err
+	}
+
+	// Dry-run mirrors the real decision: an existing file without --force is a
+	// no-op, so report that rather than implying a write that would not happen.
 	if o.DryRun {
-		_, _ = fmt.Fprintf(o.Stdout, "flick init (dry-run): would write %s\n", path)
+		if existed && !o.Force {
+			_, _ = fmt.Fprintf(o.Stdout, "flick init (dry-run): config already exists at %s; would not overwrite (use --force)\n", path)
+			return nil
+		}
+		if existed {
+			_, _ = fmt.Fprintf(o.Stdout, "flick init (dry-run): would back up %s then write %s\n", path, path)
+		} else {
+			_, _ = fmt.Fprintf(o.Stdout, "flick init (dry-run): would write %s\n", path)
+		}
 		_, _ = fmt.Fprintf(o.Stdout, "--- resulting config.yaml ---\n%s", content)
 		_, _ = fmt.Fprintln(o.Stdout, "--- (dry-run: no changes written) ---")
 		return nil
 	}
 
-	existing, existed, mode, err := readConfigFile(path)
-	if err != nil {
-		return err
-	}
 	if existed && !o.Force {
 		_, _ = fmt.Fprintf(o.Stdout, "flick init: config already exists at %s; use --force to overwrite\n", path)
 		return nil
@@ -252,14 +263,15 @@ func readConfigFile(path string) (data []byte, existed bool, mode os.FileMode, e
 }
 
 // backupConfig writes the pre-change contents to a timestamped sibling
-// (config.yaml.bak-<unix-ts>) so a user can recover the prior file. now supplies
-// the timestamp (defaulting to time.Now) and the source mode is reused so the
-// backup never widens permissions.
+// (config.yaml.bak-<unix-nano-ts>) so a user can recover the prior file. now
+// supplies the timestamp (defaulting to time.Now) and the source mode is reused
+// so the backup never widens permissions. Nanosecond granularity (matching
+// internal/install) keeps successive backups within the same second distinct.
 func backupConfig(path string, data []byte, mode os.FileMode, now func() time.Time) error {
 	if now == nil {
 		now = time.Now
 	}
-	bak := fmt.Sprintf("%s.bak-%d", path, now().Unix())
+	bak := fmt.Sprintf("%s.bak-%d", path, now().UnixNano())
 	if err := os.WriteFile(bak, data, mode); err != nil {
 		return fmt.Errorf("write backup %s: %w", bak, err)
 	}

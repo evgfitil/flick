@@ -507,6 +507,8 @@ func TestRunInitFlagErrors(t *testing.T) {
 		{name: "unknown flag", args: []string{"init", "--nope"}},
 		{name: "extra positional arg", args: []string{"init", "foo"}},
 		{name: "theme missing value", args: []string{"init", "--theme"}},
+		{name: "empty theme value", args: []string{"init", "--theme", ""}},
+		{name: "empty appearance value", args: []string{"init", "--appearance", ""}},
 		{name: "duplicate dry-run", args: []string{"init", "--dry-run", "--dry-run"}},
 	}
 

@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -393,7 +394,7 @@ func TestInitForceBacksUpThenOverwrites(t *testing.T) {
 		t.Fatalf("file was not overwritten: %q", string(data))
 	}
 
-	bak := path + ".bak-1700000000"
+	bak := fmt.Sprintf("%s.bak-%d", path, stamp.UnixNano())
 	bakData, err := os.ReadFile(bak)
 	if err != nil {
 		t.Fatalf("backup not written: %v", err)
@@ -420,5 +421,122 @@ func TestInitDryRunWritesNothing(t *testing.T) {
 	o := out.String()
 	if !strings.Contains(o, "dry-run") || !strings.Contains(o, "theme: signal") {
 		t.Fatalf("dry-run output missing path/content: %q", o)
+	}
+}
+
+func TestInitDryRunOverExistingWithoutForceReportsNoOp(t *testing.T) {
+	// A dry-run over an existing file without --force must mirror the real
+	// decision (a no-op), not imply a write that would not happen.
+	home := t.TempDir()
+	path := writeFile(t, home, ".config/flick/config.yaml", "theme: glacier\n")
+
+	var out bytes.Buffer
+	err := Init(InitOptions{
+		Getenv: envFunc(map[string]string{"HOME": home}),
+		Stdout: &out,
+		DryRun: true,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	o := out.String()
+	if strings.Contains(o, "would write") {
+		t.Fatalf("dry-run must not claim it would write an existing file: %q", o)
+	}
+	if !strings.Contains(o, "already exists") || !strings.Contains(o, "--force") {
+		t.Fatalf("dry-run should report the no-op and suggest --force: %q", o)
+	}
+	// The file must remain untouched.
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if string(data) != "theme: glacier\n" {
+		t.Fatalf("dry-run modified the existing file: %q", string(data))
+	}
+}
+
+func TestInitForcePreservesFileMode(t *testing.T) {
+	// A --force overwrite must preserve the existing file's mode (and apply it to
+	// the backup) so a restricted config is never exposed by a wider rewrite.
+	if os.Geteuid() == 0 {
+		t.Skip("running as root: mode restrictions are not enforced")
+	}
+	home := t.TempDir()
+	path := filepath.Join(home, ".config", "flick", "config.yaml")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(path, []byte("theme: glacier\n"), 0o600); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	stamp := time.Unix(1700000000, 0)
+	err := Init(InitOptions{
+		Getenv: envFunc(map[string]string{"HOME": home}),
+		Stdout: &bytes.Buffer{},
+		Force:  true,
+		Theme:  "terra",
+		Now:    func() time.Time { return stamp },
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat config: %v", err)
+	}
+	if got := info.Mode().Perm(); got != 0o600 {
+		t.Fatalf("rewritten config mode = %o, want 600", got)
+	}
+	bak := fmt.Sprintf("%s.bak-%d", path, stamp.UnixNano())
+	bakInfo, err := os.Stat(bak)
+	if err != nil {
+		t.Fatalf("stat backup: %v", err)
+	}
+	if got := bakInfo.Mode().Perm(); got != 0o600 {
+		t.Fatalf("backup mode = %o, want 600", got)
+	}
+}
+
+func TestInitWriteFailureReturnsError(t *testing.T) {
+	// A real write failure (parent path is a regular file, so MkdirAll cannot
+	// create the directory) must surface an error rather than silently no-op.
+	dir := t.TempDir()
+	blocker := filepath.Join(dir, "blocker")
+	if err := os.WriteFile(blocker, []byte("x"), 0o644); err != nil {
+		t.Fatalf("write blocker: %v", err)
+	}
+	target := filepath.Join(blocker, "config.yaml")
+
+	err := Init(InitOptions{
+		Getenv: envFunc(map[string]string{"FLICK_CONFIG": target}),
+		Stdout: &bytes.Buffer{},
+	})
+	if err == nil {
+		t.Fatalf("expected an error when the destination cannot be created")
+	}
+}
+
+func TestInitUnreadableExistingFileErrors(t *testing.T) {
+	// An existing-but-unreadable config must error (not be mistaken for absent
+	// and overwritten without a backup).
+	if os.Geteuid() == 0 {
+		t.Skip("running as root: unreadable files are still readable")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(path, []byte("theme: glacier\n"), 0o000); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	err := Init(InitOptions{
+		Getenv: envFunc(map[string]string{"FLICK_CONFIG": path}),
+		Stdout: &bytes.Buffer{},
+		Force:  true,
+	})
+	if err == nil {
+		t.Fatalf("expected an error for an unreadable existing file")
 	}
 }
