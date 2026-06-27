@@ -32,8 +32,6 @@ without remote control, or inside `tmux`/`zellij`) it is a silent no-op.
   `KITTY_WINDOW_ID` and `KITTY_LISTEN_ON` from the terminal that started the
   session. If you run Claude Code in another terminal, in an editor's integrated
   terminal, or over plain SSH, `flick` is a silent no-op.
-- a **Go toolchain** (1.26+) only if you install from source; the Homebrew tap
-  and the `curl | sh` installer ship a prebuilt binary and need no toolchain.
 
 Setup is three steps: install the binary, configure Kitty, and register the
 Claude Code hooks with `flick install`. The Kitty socket must exist (restart
@@ -55,7 +53,7 @@ prompt) → needs-you, `Stop` → sticky-done, `SessionEnd` → clear.
 
 ## Install
 
-Pick one of the three methods, then run `flick install` (see
+Pick one of the two methods, then run `flick install` (see
 [Configure Claude Code](#configure-claude-code)).
 
 **Homebrew (macOS).** A Homebrew tap ships a prebuilt binary:
@@ -74,21 +72,6 @@ curl -fsSL https://raw.githubusercontent.com/evgfitil/flick/main/install.sh | sh
 
 The installer warns if the install dir is not on your `PATH`. Pin a specific
 release with `VERSION` (e.g. `VERSION=v0.1.0`); the default is the latest release.
-
-**From source (any platform).** With a Go toolchain:
-
-```sh
-go install github.com/evgfitil/flick/cmd/flick@latest
-```
-
-Or from a checkout:
-
-```sh
-go install ./cmd/flick
-```
-
-`go install` puts the `flick` binary in `$(go env GOPATH)/bin`; make sure that
-directory is on your `PATH`.
 
 ## Configure Claude Code
 
@@ -289,8 +272,5 @@ is unset, the log lands under `~/.local/state/flick/flick.log`.
 
 - Changelog: [CHANGELOG.md](CHANGELOG.md)
 - Architecture decision record: `docs/adr/0001-flick-mvp-architecture.md`
-- MVP implementation plan: `docs/plans/20260623-flick-mvp.md`
 - Tab themes decision record (theme hex values): `docs/adr/0002-tab-themes.md`
-- Tab themes implementation plan: `docs/plans/20260625-tab-themes.md`
 - Install and distribution decision record: `docs/adr/0003-install-and-distribution.md`
-- Install and distribution implementation plan: `docs/plans/20260625-install-and-distribution.md`

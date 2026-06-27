@@ -1,13 +1,9 @@
-# GoReleaser configuration for flick.
-# See https://goreleaser.com for the full reference.
 version: 2
 
 project_name: flick
 
 before:
   hooks:
-    # Verify dependencies are present without mutating go.mod/go.sum during a
-    # release; the checked-out tag is already tidy in CI.
     - go mod download
 
 builds:
@@ -39,9 +35,6 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
 
-# GoReleaser deprecated `brews` (binary-download formulae) in favor of
-# `homebrew_casks`; Homebrew now expects precompiled binaries as casks. Casks
-# are macOS-only, so Linux users install via install.sh (the curl | sh path).
 homebrew_casks:
   - name: flick
     repository:
@@ -56,8 +49,6 @@ homebrew_casks:
       This idempotently registers the hooks in ~/.claude/settings.json and
       prints the kitty.conf remote-control snippet. Undo with:
         flick uninstall
-    # Strip the quarantine attribute so the unsigned binary runs without a
-    # Gatekeeper prompt.
     hooks:
       post:
         install: |

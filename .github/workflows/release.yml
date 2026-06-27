@@ -1,5 +1,3 @@
-# Release pipeline: on every `v*` tag, GoReleaser builds the archives,
-# publishes the GitHub Release, and bumps the Homebrew cask in the tap.
 name: release
 
 on:
@@ -17,7 +15,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          # GoReleaser needs full history and tags to derive the version.
           fetch-depth: 0
 
       - name: Set up Go
