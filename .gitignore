@@ -6,3 +6,10 @@
 
 # Built binary (use `go build`/`go install` locally).
 /flick
+
+# Raw screenshot originals for README assets; the GIFs are regenerated from them
+# via scripts/demo-colors.sh + ImageMagick, so only the GIFs are tracked.
+/docs/images/raw/
+
+# macOS folder metadata.
+.DS_Store

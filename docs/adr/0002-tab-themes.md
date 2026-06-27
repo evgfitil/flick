@@ -1,7 +1,7 @@
 # 2. Tab themes
 
 Date: 2026-06-25
-Status: Accepted
+Status: Accepted (amended 2026-06-27 — added `flick init` config scaffolding)
 
 ## Context
 
@@ -82,6 +82,22 @@ themes, and let the user pick one via configuration.
    file, unknown theme, or unknown appearance falls back to the default and is
    logged via `flog` only when diagnostics are enabled. `hook` and `clear` always
    exit 0.
+
+7. **Config scaffolding via `flick init` (amended 2026-06-27).** A `flick init`
+   command writes a commented `config.yaml` template so the file need not be
+   hand-created. It resolves the target path the same way loading does
+   (`$FLICK_CONFIG` → `$XDG_CONFIG_HOME/flick/config.yaml` →
+   `~/.config/flick/config.yaml`), creating parent directories. Optional
+   `--theme` / `--appearance` flags bake chosen values in (validated against the
+   built-in themes; an invalid value exits 2); otherwise the defaults
+   (`signal`/`light`) are written. It is non-destructive: an existing file is left
+   untouched (exit 0 with a notice) unless `--force` is given, which takes a
+   timestamped backup (`config.yaml.bak-<ts>`) before overwriting. It supports
+   `--dry-run` (print the path and contents, write nothing) and writes atomically
+   (temp file + rename). Like `install` / `uninstall` it is a user-invoked setup
+   command that may exit non-zero on a real failure but never leaves a partial
+   file. Validation lives in `cmd/flick` (using the `state` predicates) so
+   `internal/config` stays independent of `internal/state`.
 
 ## Theme values
 
